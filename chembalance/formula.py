@@ -28,7 +28,7 @@ from .limits import (
 
 _SUBSCRIPTS = {c: str(i) for i, c in enumerate("₀₁₂₃₄₅₆₇₈₉")}
 _SUPERSCRIPTS = {c: str(i) for i, c in enumerate("⁰¹²³⁴⁵⁶⁷⁸⁹")}
-_SUPERSCRIPTS.update({"⁺": "+", "⁻": "-", "⁻": "-"})
+_SUPERSCRIPTS.update({"⁺": "+", "⁻": "-"})
 _DOTS = "·•⋅∙*"
 _OPEN = {"(": ")", "[": "]"}
 _DIGITS = frozenset("0123456789")

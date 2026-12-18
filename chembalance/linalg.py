@@ -33,7 +33,7 @@ def rref(matrix: Matrix) -> tuple[Matrix, list[int]]:
         for i in range(rows):
             if i != r and m[i][c] != 0:
                 factor = m[i][c]
-                m[i] = [a - factor * b for a, b in zip(m[i], m[r])]
+                m[i] = [a - factor * b for a, b in zip(m[i], m[r], strict=True)]
         pivots.append(c)
         r += 1
         if r == rows:
@@ -66,15 +66,15 @@ def primitive_integer_vector(vec: list[Fraction]) -> list[int]:
     denom = 1
     for v in vec:
         denom = lcm(denom, v.denominator)
-    ints = [int(v * denom) for v in vec]
+    ints: list[int] = [int(v * denom) for v in vec]
     g = 0
-    for v in ints:
-        g = gcd(g, abs(v))
+    for value in ints:
+        g = gcd(g, abs(value))
     if g > 1:
         ints = [v // g for v in ints]
-    for v in ints:
-        if v != 0:
-            if v < 0:
+    for sign_check in ints:
+        if sign_check != 0:
+            if sign_check < 0:
                 ints = [-x for x in ints]
             break
     return ints

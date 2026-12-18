@@ -13,10 +13,11 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-from typing import Sequence
+from collections.abc import Sequence
 
 from . import __version__
 from .balancer import BalanceResult, balance_equation
+from .equation import Term
 from .errors import ChemBalanceError
 from .steps import explain
 
@@ -53,7 +54,7 @@ def result_to_dict(result: BalanceResult) -> dict[str, object]:
     """Convert a balance result to a JSON-serialisable dictionary."""
     eq = result.equation
 
-    def side(terms: list, coeffs: list[int]) -> list[dict[str, object]]:
+    def side(terms: list[Term], coeffs: list[int]) -> list[dict[str, object]]:
         return [
             {
                 "formula": t.formula.text,
@@ -61,7 +62,7 @@ def result_to_dict(result: BalanceResult) -> dict[str, object]:
                 "composition": dict(sorted(t.formula.counts.items())),
                 "charge": t.formula.charge,
             }
-            for t, c in zip(terms, coeffs)
+            for t, c in zip(terms, coeffs, strict=True)
         ]
 
     return {

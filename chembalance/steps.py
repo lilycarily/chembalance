@@ -19,7 +19,7 @@ def _fmt_fraction(v: Fraction) -> str:
 
 def _linear_combination(coeffs: list[int], variables: list[str]) -> str:
     parts: list[str] = []
-    for c, v in zip(coeffs, variables):
+    for c, v in zip(coeffs, variables, strict=True):
         if c == 0:
             continue
         mag = abs(c)
@@ -55,7 +55,7 @@ def explain(result: BalanceResult) -> str:
     lines.append("")
     lines.append("2. Conservation equations (reactants = products)")
     variables = [_var(i) for i in range(len(species))]
-    for row_name, row in zip(result.rows, result.matrix):
+    for row_name, row in zip(result.rows, result.matrix, strict=True):
         left = _linear_combination(
             [row[j] if j < n_react else 0 for j in range(len(species))], variables
         )
@@ -69,19 +69,19 @@ def explain(result: BalanceResult) -> str:
     lines.append("3. Matrix form A x = 0 (reactants positive, products negative)")
     header = "   " + " " * 7 + "".join(f"{v:>6}" for v in variables)
     lines.append(header)
-    for row_name, row in zip(result.rows, result.matrix):
+    for row_name, row in zip(result.rows, result.matrix, strict=True):
         lines.append(f"   {row_name:<7}" + "".join(f"{v:>6}" for v in row))
 
     reduced, pivots = rref([[Fraction(v) for v in row] for row in result.matrix])
     lines.append("")
     lines.append("4. Reduced row echelon form (exact fractions)")
     lines.append(header)
-    for row_name_index, row in enumerate(reduced):
-        if all(v == 0 for v in row):
+    for row_name_index, reduced_row in enumerate(reduced):
+        if all(v == 0 for v in reduced_row):
             continue
         lines.append(
             f"   {'r' + str(row_name_index + 1):<7}"
-            + "".join(f"{_fmt_fraction(v):>6}" for v in row)
+            + "".join(f"{_fmt_fraction(v):>6}" for v in reduced_row)
         )
     free = [variables[c] for c in range(len(species)) if c not in pivots]
     lines.append(
@@ -94,7 +94,7 @@ def explain(result: BalanceResult) -> str:
     lines.append(
         "   There is exactly one free variable, so all solutions are multiples of one vector."
     )
-    solution = [Fraction(c) for c in result.coefficients]
+    solution: list[Fraction] = [Fraction(c) for c in result.coefficients]
     # Express the primitive solution relative to the free variable.
     free_col = [c for c in range(len(species)) if c not in pivots][0]
     scale = solution[free_col]
@@ -108,14 +108,14 @@ def explain(result: BalanceResult) -> str:
         "greatest common divisor:"
     )
     lines.append(
-        "   " + ", ".join(f"{v} = {c}" for v, c in zip(variables, result.coefficients))
+        "   " + ", ".join(f"{v} = {c}" for v, c in zip(variables, result.coefficients, strict=True))
     )
     lines.append("")
     lines.append(f"7. Balanced equation: {result.balanced}")
     lines.append("")
     lines.append("Check (atoms and charge on each side)")
-    for row_name, row in zip(result.rows, result.matrix):
-        left = sum(row[j] * result.coefficients[j] for j in range(n_react))
-        right = -sum(row[j] * result.coefficients[j] for j in range(n_react, len(species)))
-        lines.append(f"   {row_name:<7} left {left:>4}   right {right:>4}")
+    for row_name, row in zip(result.rows, result.matrix, strict=True):
+        left_total = sum(row[j] * result.coefficients[j] for j in range(n_react))
+        right_total = -sum(row[j] * result.coefficients[j] for j in range(n_react, len(species)))
+        lines.append(f"   {row_name:<7} left {left_total:>4}   right {right_total:>4}")
     return "\n".join(lines)

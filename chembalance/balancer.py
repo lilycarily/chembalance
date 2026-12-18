@@ -49,7 +49,7 @@ class BalanceResult:
 
     def format_side(self, terms: list[Term], coeffs: list[int]) -> str:
         return " + ".join(
-            (str(c) if c != 1 else "") + t.formula.text for t, c in zip(terms, coeffs)
+            (str(c) if c != 1 else "") + t.formula.text for t, c in zip(terms, coeffs, strict=True)
         )
 
     @property
@@ -145,7 +145,7 @@ def _classify_multiple(
     reactions: list[str] = []
     for vec in basis:
         ints = primitive_integer_vector(vec)
-        reactions.append(", ".join(f"{c}*{lab}" for c, lab in zip(ints, labels)))
+        reactions.append(", ".join(f"{c}*{lab}" for c, lab in zip(ints, labels, strict=True)))
     detail = "; ".join(f"({r})" for r in reactions)
     return AmbiguousError(
         f"the species allow {len(basis)} independent balanced reactions, so the "
@@ -161,7 +161,6 @@ def balance_equation(text: str) -> BalanceResult:
     input is empty, malformed, too large, ambiguous or unbalanceable.
     """
     eq = parse_equation(text)
-    notes: list[str] = []
     eq.reactants, m1 = _merge_duplicates(eq.reactants)
     eq.products, m2 = _merge_duplicates(eq.products)
     notes = m1 + m2
@@ -181,7 +180,7 @@ def balance_equation(text: str) -> BalanceResult:
 
     ints = primitive_integer_vector(basis[0])
     if any(c == 0 for c in ints):
-        unused = [lab for c, lab in zip(ints, labels) if c == 0]
+        unused = [lab for c, lab in zip(ints, labels, strict=True) if c == 0]
         raise UnbalanceableError(
             "balancing would require coefficient 0 for " + ", ".join(unused)
         )

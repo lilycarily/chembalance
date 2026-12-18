@@ -12,10 +12,12 @@ import re
 from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation, localcontext
 
+from collections.abc import Sequence
+
 from .balancer import BalanceResult, balance_equation
 from .elements import atomic_weight
 from .errors import ParseError
-from .formula import parse_formula
+from .formula import Formula, parse_formula
 
 #: Largest number of characters in an amount string such as ``12.5g``.
 MAX_AMOUNT_LENGTH = 40
@@ -127,7 +129,7 @@ class StoichResult:
     notes: list[str] = field(default_factory=list)
 
 
-def _match_species(name: str, candidates: list[tuple[str, object]]) -> int:
+def _match_species(name: str, candidates: Sequence[tuple[str, Formula]]) -> int:
     """Find *name* among species by exact text, then by composition and charge."""
     for i, (text, _) in enumerate(candidates):
         if text == name:
@@ -136,7 +138,7 @@ def _match_species(name: str, candidates: list[tuple[str, object]]) -> int:
         wanted = parse_formula(name)
     except Exception as exc:
         raise ParseError(f"unknown species '{name}' in amounts") from exc
-    hits = [i for i, (_, f) in enumerate(candidates) if f.key == wanted.key]  # type: ignore[attr-defined]
+    hits = [i for i, (_, f) in enumerate(candidates) if f.key == wanted.key]
     if len(hits) == 1:
         return hits[0]
     raise ParseError(f"species '{name}' is not among the species of the equation")
