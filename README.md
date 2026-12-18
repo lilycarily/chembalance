@@ -12,7 +12,7 @@ theoretical yield and percent yield.
 ## Requirements and installation
 
 * Python 3.10 or newer (developed and tested with Python 3.13).
-* Standard library only. Nothing to install.
+* Standard library only. Nothing to install. Commands below use `python`; if your system only has `python3`, use that instead.
 
 ```sh
 git clone <repository-url> chembalance
