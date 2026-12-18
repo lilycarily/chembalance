@@ -1,0 +1,235 @@
+# ChemBalance
+
+**Discipline: Precision**
+
+ChemBalance is a command-line tool that balances chemical equations exactly.
+It parses formulas (including brackets, hydrates and ionic charges), solves the
+conservation equations with exact rational arithmetic, and returns the smallest
+positive integer coefficients. It explains its derivation step by step, reports
+bad input with a clear error and a position, and can compute limiting reagent,
+theoretical yield and percent yield.
+
+## Requirements and installation
+
+* Python 3.10 or newer (developed and tested with Python 3.13).
+* Standard library only. Nothing to install.
+
+```sh
+git clone <repository-url> chembalance
+cd chembalance
+python -m chembalance balance "H2 + O2 -> H2O"
+```
+
+## Running
+
+```text
+python -m chembalance balance "<equation>" [--steps] [--json]
+python -m chembalance stoich "<equation>" --amount SPECIES=AMOUNT [--amount ...] [--target SPECIES] [--actual AMOUNT] [--json]
+```
+
+Exit codes: `0` success, `1` input or chemistry error, `2` command-line usage error.
+
+### Examples
+
+```text
+$ python -m chembalance balance "H2 + O2 -> H2O"
+2H2 + O2 -> 2H2O
+
+$ python -m chembalance balance "MnO4- + H+ + Fe2+ -> Mn2+ + Fe3+ + H2O"
+MnO4- + 8H+ + 5Fe2+ -> Mn2+ + 5Fe3+ + 4H2O
+
+$ python -m chembalance balance "CuSO4·5H2O -> CuSO4 + H2O"
+CuSO4·5H2O -> CuSO4 + 5H2O
+
+$ python -m chembalance balance --json "Fe3+ + e- -> Fe2+"
+{
+  "ok": true,
+  "input": "Fe3+ + e- -> Fe2+",
+  "balanced": "Fe3+ + e- -> Fe2+",
+  ...
+}
+
+$ python -m chembalance balance --steps "C3H8 + O2 -> CO2 + H2O"
+C3H8 + 5O2 -> 3CO2 + 4H2O
+
+1. Parsed species
+   x1: C3H8           (reactant; C: 3, H: 8)
+   ...
+2. Conservation equations (reactants = products)
+   C      3x1 = x3
+   ...
+7. Balanced equation: C3H8 + 5O2 -> 3CO2 + 4H2O
+```
+
+Errors go to standard error and name the problem and position:
+
+```text
+$ python -m chembalance balance "H2O) + O2 -> H2O"
+Malformed input: unmatched closing ')' at position 4
+  H2O) + O2 -> H2O
+     ^
+$ echo $?
+1
+```
+
+With `--json`, errors are printed to standard output as
+`{"ok": false, "error": {"code": ..., "message": ..., "position": ...}}`.
+The `code` is one of `empty`, `malformed`, `huge`, `ambiguous`, `unbalanceable`.
+
+### Stoichiometry
+
+```text
+$ python -m chembalance stoich "N2 + H2 -> NH3" --amount N2=28g --amount H2=6g --target NH3 --actual 30g
+Balanced equation: N2 + 3H2 -> 2NH3
+
+Reactants:
+   N2           (coefficient 1)  given 28 g = 0.9995 mol; leftover 0.0074 mol (0.2083 g)
+   H2           (coefficient 3)  given 6 g = 2.9762 mol; leftover 0 mol (0 g)  <- limiting
+
+Limiting reagent: H2
+
+Theoretical yield:
+   NH3          (coefficient 2)  1.9841 mol = 33.7917 g
+
+Percent yield of NH3: 30 g actual = 88.78%
+```
+
+Amount units: `mol` (default), `mmol`, `g`, `kg`, `mg`; `mL` and `L` are accepted
+only for liquid water (density taken as 1 g/mL). A reactant without an amount is
+assumed to be in excess. If `--actual` is given and there is only one product,
+`--target` may be omitted.
+
+## Tests
+
+One command runs the whole suite from a clean checkout:
+
+```sh
+python -m unittest discover -s tests -v
+```
+
+The suite has unit tests for the formula and equation parsers, a table of 38
+textbook reactions (including redox, ionic and hydrate reactions) compared with
+hand-written answers, tests for the four hostile input classes named in the
+brief (empty, malformed, huge, ambiguous), negative tests for unbalanceable
+reactions, seeded property tests, stoichiometry tests and command-line tests
+that run the program in a subprocess.
+
+The property tests use fixed seeds. They build random reactions that are
+balanced by construction (coefficients are chosen first and the last product is
+computed to fit), give the unbalanced species to ChemBalance, and check with a
+separate checker that atoms and charge are conserved and the coefficients are
+positive integers with greatest common divisor 1. Another property test feeds 2000 random
+garbage strings and checks that the program only ever succeeds with a conserved
+result or raises a `ChemBalanceError`.
+
+## Supported notation
+
+* Elements and subscripts: `H2O`, `C6H12O6`. Unicode subscripts: `H₂O`.
+* Round and square brackets, nested: `Ca(OH)2`, `K4[Fe(CN)6]`, `[Cu(NH3)4]SO4`.
+* Hydrates with `·`, `•`, `⋅`, `∙` or `*`: `CuSO4·5H2O`, `CuSO4*5H2O`, `Na2CO3*10H2O`.
+* Charges:
+  * caret: `Fe^3+`, `Fe^+3`, `SO4^2-`, `NH4^+`;
+  * sign followed by digits: `Fe+3`, `O-2`;
+  * digits followed by sign on a **single atom**: `Fe3+`, `Cu2+`, `O2-`;
+  * a single trailing sign (charge ±1): `Na+`, `Cl-`, `NH4+`, `HCO3-`;
+  * parentheses: `SO4(2-)`; Unicode superscripts: `SO4²⁻`, `Fe³⁺`;
+  * the electron: `e-`.
+* Arrows: `->`, `-->`, `=>`, `=`, `→`, `⟶`, `⇒`. The arrow you type is kept in the output.
+* Optional leading coefficients, which are ignored and recomputed: `2H2 + O2 -> 2H2O`.
+* Optional state symbols at the end of a species: `(s)`, `(l)`, `(g)`, `(aq)`.
+
+## Design decisions
+
+* **Exact arithmetic.** The composition matrix is reduced with
+  `fractions.Fraction`, so there is no floating-point rounding. Masses in
+  stoichiometry use `decimal.Decimal` with standard atomic weights.
+* **Matrix layout.** One row per element, plus one row for charge when any
+  species is charged. Reactant columns are positive and product columns are
+  negative, so a balanced equation is a null-space vector.
+* **Smallest coefficients.** The single null-space vector is scaled by the least
+  common multiple of its denominators and divided by the greatest common
+  divisor, then oriented to be positive.
+* **Unbalanceable vs ambiguous.** Nullity 0 means no non-zero solution. Nullity 1
+  gives a unique answer unless a coefficient is zero or the signs disagree, in
+  which case the equation cannot be balanced with every species on the side it
+  was written. Nullity above 1 means several independent reactions fit the
+  species. Fourier-Motzkin elimination decides whether any strictly positive
+  combination exists: if yes, the answer is genuinely not unique and the input
+  is reported as **ambiguous** (with the independent solutions); if no, it is
+  reported as **unbalanceable**.
+* **Charge notation is only accepted when unambiguous.** `SO42-` could mean
+  `SO4^2-` or `SO42` with charge -1, so it is rejected as ambiguous with a hint.
+  Single-atom `Fe3+` has no such ambiguity because one atom cannot carry a
+  subscript in front of the sign in normal notation. `NH4+` and `HCO3-` are read
+  as subscript plus unit charge.
+* **Splitting on `+`.** A `+` is also a charge sign. The rules are in the
+  docstring of `chembalance/equation.py`; for example `Fe+3 + e- -> Fe+2` and
+  `Na+ + Cl- -> NaCl` work, while `Na+ Cl- -> NaCl` is reported as a missing
+  separator.
+* **Iterative parser.** Groups are parsed with an explicit stack, so deep nesting
+  cannot exhaust the recursion limit.
+* **Fail fast on size.** Limits are in `chembalance/limits.py`: equation length
+  1000 characters, 20 species per side, formula length 200, numbers of at most 4
+  digits (subscript at most 9999), nesting depth 20, 10 hydrate parts.
+* **Repeated species on the same side are merged** (`H2 + H2 + O2 -> H2O` is
+  treated as `H2 + O2 -> H2O`), and the merge is mentioned in `--steps`.
+* **Errors are exceptions with codes**, so the CLI, JSON output and tests share
+  one classification.
+
+## Edge cases covered (each backed by tests)
+
+| Class | Cases |
+|---|---|
+| Empty | empty string, whitespace only, nothing before or after the arrow, empty species between `+` signs (`H2 + -> H2O`, `H2 ++ O2 -> H2O`), trailing `+` |
+| Malformed | missing arrow, equilibrium arrow, unknown element, lowercase symbols, unmatched or mismatched brackets, empty group, illegal characters, zero or leading-zero subscripts and coefficients, coefficient without formula, empty hydrate part, bare `e`, `^` without a charge, missing separator after a charge |
+| Huge | 100-digit subscript, subscript above 9999, 50-digit coefficient, 300-deep nesting, hundreds of species, very long equations, many hydrate parts, 5000-character garbage; all rejected quickly; large values within the limits (e.g. `C9999H9999`) are solved exactly |
+| Ambiguous | several arrows, several independent reactions (`C + O2 -> CO2 + CO`), ambiguous polyatomic charge notation (`SO42-`), case confusion `co` / `Co` / `CO` (`co` is rejected with a hint, never guessed) |
+| Unbalanceable | element only on one side, charge not conserved, a species that would need coefficient 0 |
+| Notation | nested brackets, square brackets, hydrates with five separator characters, all charge styles listed above, Unicode arrows and minus signs, state symbols, leading coefficients |
+
+## Explicitly unsupported
+
+* Equilibrium arrows (`<->`, `<=>`, `⇌`).
+* Structural abbreviations other than bracket groups, such as `EtOH` or `Ph`.
+* Oxidation states written with Roman numerals, such as `Fe(III)`.
+* Isotope notation such as `^14C` or `[14C]`.
+* Fractional or decimal subscripts.
+* Half-reactions that are not balanced for charge by electrons written as `e-`.
+* `e-->` without spaces: the `-->` arrow swallows the minus of `e-`; write `e- -->`.
+* Variable or symbolic coefficients.
+* Volumes for anything other than liquid water; solution concentrations (molarity).
+* Predicting products: the species must be given on both sides.
+* Polyatomic charges written as digits then sign without `^` (`SO42-`): rejected as ambiguous rather than interpreted.
+
+## How AI tools were used
+
+The code, tests and this README were written with an AI coding assistant
+(Grok Bot) from a design written beforehand. The output was reviewed and
+checked by running the test suite, `mypy --strict` and `ruff`, by comparing the
+textbook table with hand-computed answers, and by trying hostile inputs by hand.
+The author has read the code and can explain every part of it.
+
+## Project layout
+
+```text
+chembalance/
+  __main__.py     python -m chembalance
+  cli.py          argument parsing and output
+  equation.py     equation parsing (arrows, separators, coefficients)
+  formula.py      formula parsing (groups, hydrates, charges)
+  balancer.py     matrix, null space, result classification
+  linalg.py       exact RREF and null space
+  steps.py        --steps derivation
+  stoich.py       limiting reagent and yields
+  stoich_cli.py   stoich command output
+  elements.py     element symbols and atomic weights
+  limits.py       size limits
+  errors.py       error classes and codes
+tests/            unittest suite
+demo.sh           terminal demo
+```
+
+## Demo
+
+`./demo.sh` runs a guided terminal demo. If `demo.cast` is present it is an
+asciinema recording of that demo (`asciinema play demo.cast`).
