@@ -101,7 +101,14 @@ def _split_side(side: str, offset: int) -> list[tuple[str, int]]:
             i += 1
             continue
         prev = side[i - 1] if i > 0 else ""
-        if prev == "^" or prev in "+-" or _closes_caret_charge(side, i):
+        if prev == "^" or _closes_caret_charge(side, i):
+            i += 1
+            continue
+        if prev == "+":
+            # '++': the first '+' was a separator, so this term starts with '+'.
+            i += 1
+            continue
+        if prev == "-":
             i += 1
             continue
         j = i + 1
@@ -114,8 +121,10 @@ def _split_side(side: str, offset: int) -> list[tuple[str, int]]:
                 continue
             separator = True
         elif j >= n or side[j:].strip() == "":
-            i += 1  # trailing '+' is a charge, as in 'Fe2+'
-            continue
+            if not prev.isspace() and prev != "":
+                i += 1  # trailing '+' glued to a species is a charge, as in 'Fe2+'
+                continue
+            separator = True  # 'H2 + ' : separator followed by an empty species
         elif side[j].isspace():
             k = j
             while k < n and side[k].isspace():
@@ -149,6 +158,10 @@ def _parse_term(text: str, position: int) -> Term:
     pos = position + lead
     if body == "":
         raise EmptyInputError("empty species between '+' signs or next to the arrow", pos)
+    if body[0] == "+":
+        raise EmptyInputError(
+            "empty species between '+' signs (two '+' in a row)", pos
+        )
     given: int | None = None
     if body[0] in _DIGITS:
         k = 0
