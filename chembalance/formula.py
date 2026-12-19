@@ -320,6 +320,19 @@ def _parse_body(body: str, offset: int) -> dict[str, int]:
     return counts
 
 
+def _dot_hydrates_to_star(text: str) -> str:
+    """Treat ``.`` followed by a digit as a hydrate separator (``CuSO4.5H2O``).
+
+    The replacement keeps the string length, so error positions stay valid.
+    A dot not followed by a digit is left alone and reported as unexpected.
+    """
+    chars = list(text)
+    for i, ch in enumerate(chars):
+        if ch == "." and i + 1 < len(chars) and chars[i + 1] in _DIGITS:
+            chars[i] = "*"
+    return "".join(chars)
+
+
 def strip_state(text: str) -> str:
     """Remove a trailing state symbol such as ``(s)``, ``(l)``, ``(g)``, ``(aq)``."""
     for suffix in _STATE_SUFFIXES:
@@ -346,6 +359,7 @@ def parse_formula(text: str, offset: int = 0) -> Formula:
             offset,
         )
     core = strip_state(stripped)
+    core = _dot_hydrates_to_star(core)
     norm = _normalise(core, offset)
 
     if norm in ("e-", "e^-", "e"):

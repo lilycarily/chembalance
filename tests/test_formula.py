@@ -235,3 +235,13 @@ class HugeFormulaTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class DotHydrateTests(unittest.TestCase):
+    def test_dot_followed_by_digit_is_hydrate_separator(self) -> None:
+        self.assertEqual(parse_formula("CuSO4.5H2O").counts, {"Cu": 1, "S": 1, "O": 9, "H": 10})
+        self.assertEqual(parse_formula("Na2CO3.10H2O").counts, {"Na": 2, "C": 1, "O": 13, "H": 20})
+
+    def test_dot_not_followed_by_digit_is_rejected(self) -> None:
+        with self.assertRaises(ParseError):
+            parse_formula("CuSO4.H2O")
