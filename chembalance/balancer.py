@@ -23,10 +23,12 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from fractions import Fraction
 
+from .budget import time_limit
 from .elements import CHARGE
 from .equation import Equation, Term, parse_equation
 from .errors import AmbiguousError, UnbalanceableError
 from .linalg import nullspace, primitive_integer_vector
+from .lp import SimplexLimitError, maximize_margin
 
 
 @dataclass
@@ -102,27 +104,22 @@ def build_matrix(eq: Equation) -> tuple[list[str], list[list[int]]]:
 def has_strictly_positive_solution(basis: list[list[Fraction]], n: int) -> bool:
     """Return True if some linear combination of *basis* is positive in every entry.
 
-    With ``basis`` vectors as columns of ``B``, this asks whether
-    ``B @ lam > 0`` has a solution ``lam``.  The system is decided by
-    Fourier-Motzkin elimination, which is exact and finite.  The number of
-    inequalities is the number of species (at most 40), so it stays small.
+    With the ``basis`` vectors as columns of ``B``, this asks whether
+    ``B @ lam > 0`` has a solution ``lam``.  It is decided by an exact
+    rational simplex LP (see :mod:`chembalance.lp`), whose running time stays
+    small for the matrix sizes allowed by the input limits.  Fourier-Motzkin
+    elimination was used before, but its number of inequalities can explode
+    when the null space has high dimension.
     """
     k = len(basis)
-    inequalities = [[basis[b][i] for b in range(k)] for i in range(n)]
-    for var in range(k - 1, -1, -1):
-        positive = [ineq for ineq in inequalities if ineq[var] > 0]
-        negative = [ineq for ineq in inequalities if ineq[var] < 0]
-        zero = [ineq for ineq in inequalities if ineq[var] == 0]
-        combined: list[list[Fraction]] = []
-        for p in positive:
-            for q in negative:
-                # lam_var > -p'/p  and  lam_var < -q'/q  combine to a new strict inequality.
-                row = [q[j] / (-q[var]) - p[j] / p[var] for j in range(var)]
-                combined.append(row + [Fraction(0)] * (k - var))
-        inequalities = [ineq[:var] + [Fraction(0)] * (k - var) for ineq in zero] + combined
-    # No variables left: every surviving inequality has become "0 > 0",
-    # which is false, so any survivor means the system is infeasible.
-    return not inequalities
+    rows = [[basis[j][i] for j in range(k)] for i in range(n)]
+    try:
+        return maximize_margin(rows) > 0
+    except SimplexLimitError as exc:
+        raise AmbiguousError(
+            "the coefficients are not unique and whether an all-positive solution "
+            f"exists could not be decided within the computation limits ({exc})"
+        ) from exc
 
 
 def _classify_multiple(
@@ -160,6 +157,11 @@ def balance_equation(text: str) -> BalanceResult:
     Raises a :class:`~chembalance.errors.ChemBalanceError` subclass when the
     input is empty, malformed, too large, ambiguous or unbalanceable.
     """
+    with time_limit():
+        return _balance_equation(text)
+
+
+def _balance_equation(text: str) -> BalanceResult:
     eq = parse_equation(text)
     eq.reactants, m1 = _merge_duplicates(eq.reactants)
     eq.products, m2 = _merge_duplicates(eq.products)
