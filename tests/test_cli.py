@@ -133,3 +133,27 @@ class StoichCliTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CliRobustnessTests(unittest.TestCase):
+    def test_electron_mass_amount_gives_clean_error(self) -> None:
+        p = run("stoich", "Cu^2+ + e- -> Cu", "--amount", "e-=1g")
+        self.assertEqual(p.returncode, 1)
+        self.assertNotIn("Traceback", p.stderr)
+        self.assertIn("mol", p.stderr)
+
+    def test_unexpected_exception_becomes_clean_error(self) -> None:
+        # Force an unexpected exception inside the CLI and check the guard.
+        import contextlib
+        import io
+        from unittest import mock
+
+        from chembalance import cli
+
+        err = io.StringIO()
+        with mock.patch.object(cli, "_dispatch", side_effect=RuntimeError("boom")), \
+                contextlib.redirect_stderr(err):
+            code = cli.main(["balance", "H2 -> H2"])
+        self.assertEqual(code, 1)
+        self.assertIn("Internal error", err.getvalue())
+        self.assertIn("boom", err.getvalue())

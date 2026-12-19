@@ -118,3 +118,19 @@ class StoichErrorTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ZeroMassSpeciesTests(unittest.TestCase):
+    def test_electron_in_grams_is_rejected(self) -> None:
+        with self.assertRaises(ParseError) as cm:
+            compute("Cu^2+ + e- -> Cu", {"e-": "1g"})
+        self.assertIn("mol", str(cm.exception))
+
+    def test_electron_in_other_mass_units_is_rejected(self) -> None:
+        for amount in ("1kg", "1mg", "1mL"):
+            with self.subTest(amount=amount), self.assertRaises(ParseError):
+                compute("Cu^2+ + e- -> Cu", {"e-": amount})
+
+    def test_electron_in_moles_is_accepted(self) -> None:
+        r = compute("Cu^2+ + e- -> Cu", {"e-": "2mol", "Cu^2+": "1mol"})
+        self.assertEqual(sorted(r.limiting), ["Cu^2+", "e-"])

@@ -109,7 +109,25 @@ def _run_balance(args: argparse.Namespace) -> int:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    """Entry point; returns the process exit code."""
+    """Entry point; returns the process exit code.
+
+    Unexpected exceptions are turned into a short error message and exit code 1
+    instead of a traceback, so the command line never crashes visibly.
+    """
+    try:
+        return _dispatch(argv)
+    except ChemBalanceError as err:  # errors that escaped a subcommand handler
+        print(err.format(), file=sys.stderr)
+        return 1
+    except Exception as exc:  # noqa: BLE001 - last-resort guard for the CLI
+        print(f"Internal error: {type(exc).__name__}: {exc}", file=sys.stderr)
+        return 1
+    except KeyboardInterrupt:
+        print("Interrupted", file=sys.stderr)
+        return 130
+
+
+def _dispatch(argv: Sequence[str] | None) -> int:
     parser = _build_parser()
     args = parser.parse_args(argv)
     if args.command == "balance":

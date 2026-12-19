@@ -70,6 +70,10 @@ def parse_amount(species: str, text: str, counts: dict[str, int]) -> Amount:
     if value > Decimal("1e12") or value < Decimal("1e-12"):
         raise ParseError(f"amount for {species} is outside the supported range 1e-12 to 1e12")
     mass = molar_mass(counts)
+    if mass == 0 and unit not in ("mol", "mmol"):
+        raise ParseError(
+            f"{species} has no mass, so it can only be given in mol or mmol, not {unit}"
+        )
     if unit == "mol":
         moles = value
     elif unit == "mmol":
