@@ -71,6 +71,7 @@ def result_to_dict(result: BalanceResult) -> dict[str, object]:
         "balanced": result.balanced,
         "reactants": side(eq.reactants, result.reactant_coefficients),
         "products": side(eq.products, result.product_coefficients),
+        "notes": list(result.notes),
     }
 
 
@@ -102,6 +103,8 @@ def _run_balance(args: argparse.Namespace) -> int:
         print(json.dumps(data, ensure_ascii=False, indent=2))
     else:
         print(result.balanced)
+        for note in result.notes:
+            print(f"note: {note}")
         if args.steps:
             print()
             print(explain(result))

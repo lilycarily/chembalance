@@ -24,9 +24,13 @@ from dataclasses import dataclass, field
 from fractions import Fraction
 
 from .budget import time_limit
-from .elements import CHARGE
+import copy
+import itertools
+import re
+
+from .elements import CHARGE, ELEMENTS
 from .equation import Equation, Term, parse_equation
-from .errors import AmbiguousError, UnbalanceableError
+from .errors import AmbiguousError, ChemBalanceError, UnbalanceableError
 from .linalg import nullspace, primitive_integer_vector
 from .lp import SimplexLimitError, maximize_margin
 
@@ -40,6 +44,7 @@ class BalanceResult:
     rows: list[str]
     matrix: list[list[int]]
     duplicates_merged: list[str] = field(default_factory=list)
+    notes: list[str] = field(default_factory=list)
 
     @property
     def reactant_coefficients(self) -> list[int]:
@@ -158,11 +163,14 @@ def balance_equation(text: str) -> BalanceResult:
     input is empty, malformed, too large, ambiguous or unbalanceable.
     """
     with time_limit():
-        return _balance_equation(text)
+        return _balance_with_alternatives(text)
 
 
 def _balance_equation(text: str) -> BalanceResult:
-    eq = parse_equation(text)
+    return _solve(parse_equation(text))
+
+
+def _solve(eq: Equation) -> BalanceResult:
     eq.reactants, m1 = _merge_duplicates(eq.reactants)
     eq.products, m2 = _merge_duplicates(eq.products)
     notes = m1 + m2
@@ -199,3 +207,112 @@ def _balance_equation(text: str) -> BalanceResult:
         matrix=matrix,
         duplicates_merged=notes,
     )
+
+
+# A species written as one element, digits and a trailing sign, e.g. "I3-" or "Hg22+".
+_ELEMENT_DIGITS_SIGN = re.compile(r"^([A-Z][a-z]?)([0-9]+)([+-])$")
+#: Maximum number of ambiguous tokens for which alternative readings are tried.
+MAX_ALTERNATIVE_TOKENS = 6
+
+
+def _alternative_readings(text: str) -> list[tuple[dict[str, int], int, str]]:
+    """Alternative readings of a token such as ``I3-``: `(counts, charge, label)`.
+
+    The default reading takes the digits as the charge (``I3-`` = I with charge
+    -3).  Alternatives are:
+
+    * all digits are a subscript and the charge is +/-1 (``I3-`` = I3 with -1);
+    * for two or more digits, the last digit is the charge magnitude and the
+      rest is a subscript (``Hg22+`` = Hg2 with +2).
+    """
+    core = text
+    for suffix in ("(s)", "(l)", "(g)", "(aq)"):
+        if core.endswith(suffix):
+            core = core[: -len(suffix)]
+    m = _ELEMENT_DIGITS_SIGN.match(core)
+    if not m or m.group(1) not in ELEMENTS:
+        return []
+    element, digits, sign = m.groups()
+    if digits[0] == "0" or len(digits) > 4:
+        return []
+    unit = 1 if sign == "+" else -1
+    out: list[tuple[dict[str, int], int, str]] = [
+        ({element: int(digits)}, unit, f"{element}{digits}^{sign}")
+    ]
+    if len(digits) >= 2 and digits[-1] != "0":
+        sub = int(digits[:-1])
+        mag = int(digits[-1])
+        sub_text = "" if sub == 1 else str(sub)
+        out.append(({element: sub}, mag * unit, f"{element}{sub_text}^{digits[-1]}{sign}"))
+    return out
+
+
+def _balance_with_alternatives(text: str) -> BalanceResult:
+    """Balance normally; if that fails, retry alternative readings of ambiguous tokens."""
+    try:
+        return _balance_equation(text)
+    except (UnbalanceableError, AmbiguousError) as first_error:
+        original = first_error
+
+    eq = parse_equation(text)
+    spots: list[tuple[Term, list[tuple[dict[str, int], int, str]]]] = []
+    for term in eq.species:
+        alts = _alternative_readings(term.formula.text)
+        if alts:
+            spots.append((term, alts))
+    if not spots or len(spots) > MAX_ALTERNATIVE_TOKENS:
+        raise original
+
+    successes: list[tuple[BalanceResult, list[str]]] = []
+    choices = [[None, *alts] for _, alts in spots]
+    for combo in itertools.product(*choices):
+        if all(c is None for c in combo):
+            continue
+        trial = copy.deepcopy(eq)
+        described: list[str] = []
+        for (term, _), choice in zip(spots, combo, strict=True):
+            if choice is None:
+                continue
+            target = next(
+                t
+                for t in trial.species
+                if t.formula.text == term.formula.text and t.position == term.position
+            )
+            counts, charge, label = choice
+            target.formula.counts = dict(counts)
+            target.formula.charge = charge
+            described.append(f"{term.formula.text} read as {label}")
+        try:
+            successes.append((_solve(trial), described))
+        except ChemBalanceError:
+            continue
+
+    hint = _reading_hint(spots)
+    if len(successes) == 1:
+        result, described = successes[0]
+        result.notes.append(
+            "alternative reading used because the default reading did not balance: "
+            + "; ".join(described)
+        )
+        return result
+    if len(successes) > 1:
+        readings = " | ".join("; ".join(d) for _, d in successes)
+        raise AmbiguousError(
+            f"{original.message}; more than one reading of the charge notation balances "
+            f"({readings}); write the charge with '^' to make it unambiguous"
+        )
+    raise type(original)(f"{original.message}; {hint}", original.position)
+
+
+def _reading_hint(
+    spots: list[tuple[Term, list[tuple[dict[str, int], int, str]]]],
+) -> str:
+    parts = []
+    for term, alts in spots:
+        options = " or ".join(f"'{label}'" for _, _, label in alts)
+        parts.append(
+            f"'{term.formula.text}' was read as a single atom with a charge; "
+            f"if it is a polyatomic species write {options}"
+        )
+    return "; ".join(parts)
+
