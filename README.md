@@ -107,6 +107,8 @@ One command runs the whole suite from a clean checkout:
 python -m unittest discover -s tests -v
 ```
 
+The suite contains 160 tests.
+
 The suite has unit tests for the formula and equation parsers, a table of 38
 textbook reactions (including redox, ionic and hydrate reactions) compared with
 hand-written answers, tests for the four hostile input classes named in the
@@ -126,7 +128,7 @@ result or raises a `ChemBalanceError`.
 
 * Elements and subscripts: `H2O`, `C6H12O6`. Unicode subscripts: `H₂O`.
 * Round and square brackets, nested: `Ca(OH)2`, `K4[Fe(CN)6]`, `[Cu(NH3)4]SO4`.
-* Hydrates with `·`, `•`, `⋅`, `∙` or `*`: `CuSO4·5H2O`, `CuSO4*5H2O`, `Na2CO3*10H2O`.
+* Hydrates with `·`, `•`, `⋅`, `∙` or `*`: `CuSO4·5H2O`, `CuSO4*5H2O`, `Na2CO3*10H2O`. A plain dot followed by a digit also works: `CuSO4.5H2O`.
 * Charges:
   * caret: `Fe^3+`, `Fe^+3`, `SO4^2-`, `NH4^+`;
   * sign followed by digits: `Fe+3`, `O-2`;
@@ -153,15 +155,25 @@ result or raises a `ChemBalanceError`.
   gives a unique answer unless a coefficient is zero or the signs disagree, in
   which case the equation cannot be balanced with every species on the side it
   was written. Nullity above 1 means several independent reactions fit the
-  species. Fourier-Motzkin elimination decides whether any strictly positive
+  species. An exact rational simplex LP (maximise t subject to B·lambda >= t
+  and t <= 1) decides whether any strictly positive
   combination exists: if yes, the answer is genuinely not unique and the input
   is reported as **ambiguous** (with the independent solutions); if no, it is
   reported as **unbalanceable**.
 * **Charge notation is only accepted when unambiguous.** `SO42-` could mean
   `SO4^2-` or `SO42` with charge -1, so it is rejected as ambiguous with a hint.
-  Single-atom `Fe3+` has no such ambiguity because one atom cannot carry a
-  subscript in front of the sign in normal notation. `NH4+` and `HCO3-` are read
-  as subscript plus unit charge.
+  A single element followed by digits and a sign is read as a charge by
+  default (`Fe3+` = Fe with charge +3, `O2-` = oxide). This is not always right:
+  `I3-` (triiodide), `N3-` (azide) and `O2-` (superoxide) are polyatomic ions,
+  and `Hg22+` is `Hg2^2+`. So when balancing fails and the equation contains
+  such a token, the alternative readings are tried (all digits as a subscript
+  with charge +/-1, e.g. `I3-` = `I3^-`; and, for two or more digits, the last
+  digit as the charge magnitude, e.g. `Hg22+` = `Hg2^2+`). If exactly one
+  combination of readings balances, it is used and a `note:` line says so. If
+  several do, the result is reported as ambiguous. If none does, the error adds
+  a hint suggesting the caret spelling. The default reading is kept whenever it
+  balances, so `O2- -> O + 2e-` still treats `O2-` as oxide; write `O2^-` for
+  superoxide. `NH4+` and `HCO3-` are read as subscript plus unit charge.
 * **Splitting on `+`.** A `+` is also a charge sign. The rules are in the
   docstring of `chembalance/equation.py`; for example `Fe+3 + e- -> Fe+2` and
   `Na+ + Cl- -> NaCl` work, while `Na+ Cl- -> NaCl` is reported as a missing
@@ -171,6 +183,12 @@ result or raises a `ChemBalanceError`.
 * **Fail fast on size.** Limits are in `chembalance/limits.py`: equation length
   1000 characters, 20 species per side, formula length 200, numbers of at most 4
   digits (subscript at most 9999), nesting depth 20, 10 hydrate parts.
+* **Time guard.** Every balance runs under a 10 second wall-clock limit
+  (`chembalance/budget.py`) as a second line of defence behind the size limits.
+* **Notes.** If coefficients typed by the user are replaced, a `note:` line says
+  so and whether the equation as written was already balanced; `--json` has
+  `given_coefficients_replaced` and `original_balanced`. If both sides contain
+  the same species (`H2O -> H2O`), a `note:` line warns that nothing changes.
 * **Repeated species on the same side are merged** (`H2 + H2 + O2 -> H2O` is
   treated as `H2 + O2 -> H2O`), and the merge is mentioned in `--steps`.
 * **Errors are exceptions with codes**, so the CLI, JSON output and tests share
@@ -185,7 +203,11 @@ result or raises a `ChemBalanceError`.
 | Huge | 100-digit subscript, subscript above 9999, 50-digit coefficient, 300-deep nesting, hundreds of species, very long equations, many hydrate parts, 5000-character garbage; all rejected quickly; large values within the limits (e.g. `C9999H9999`) are solved exactly |
 | Ambiguous | several arrows, several independent reactions (`C + O2 -> CO2 + CO`), ambiguous polyatomic charge notation (`SO42-`), case confusion `co` / `Co` / `CO` (`co` is rejected with a hint, never guessed) |
 | Unbalanceable | element only on one side, charge not conserved, a species that would need coefficient 0 |
-| Notation | nested brackets, square brackets, hydrates with five separator characters, all charge styles listed above, Unicode arrows and minus signs, state symbols, leading coefficients |
+| Notation | nested brackets, square brackets, hydrates with the separator characters above and `.` before a digit, all charge styles listed above, Unicode arrows and minus signs, state symbols, leading coefficients |
+| Charge reading | `I2 + I- -> I3-`, `N3- + H+ -> HN3`, `Hg22+ + Cl- -> Hg2Cl2` succeed through the alternative reading, with a note; `Fe3+ + e- -> Fe2+` keeps the default reading |
+| Performance | the reviewer's 172-character, high-nullity equation returns an "ambiguous" error in well under 1 second; a 10 second time limit guards every run |
+| Notes | replaced user coefficients (`3H2 + O2 -> H2O`), identical sides (`H2O -> H2O`), `e-->` hint to put a space between `e-` and `-->` |
+| Stoichiometry errors | mass units for a zero-mass species (`e-=1g`) are rejected with a message; unexpected exceptions end in a clean error and exit code 1 |
 
 ## Explicitly unsupported
 
@@ -203,11 +225,12 @@ result or raises a `ChemBalanceError`.
 
 ## How AI tools were used
 
-The code, tests and this README were written with an AI coding assistant
-(Grok Bot) from a design written beforehand. The output was reviewed and
-checked by running the test suite, `mypy --strict` and `ruff`, by comparing the
-textbook table with hand-computed answers, and by trying hostile inputs by hand.
-The author has read the code and can explain every part of it.
+This project was written by Stevens, an AI assistant, using AI coding tools,
+from a design written beforehand. It was checked by running the test suite,
+`mypy --strict` and `ruff`, by comparing the textbook table with hand-computed
+answers, by mutation spot checks, and by trying hostile inputs. An external AI
+reviewer (another assistant) also reviewed the code and ran it; the issues it
+found were fixed, each with regression tests.
 
 ## Project layout
 
