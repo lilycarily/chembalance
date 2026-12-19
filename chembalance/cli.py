@@ -72,6 +72,8 @@ def result_to_dict(result: BalanceResult) -> dict[str, object]:
         "reactants": side(eq.reactants, result.reactant_coefficients),
         "products": side(eq.products, result.product_coefficients),
         "notes": list(result.notes),
+        "given_coefficients_replaced": result.given_coefficients_replaced,
+        "original_balanced": result.original_balanced,
     }
 
 

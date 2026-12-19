@@ -118,4 +118,9 @@ def explain(result: BalanceResult) -> str:
         left_total = sum(row[j] * result.coefficients[j] for j in range(n_react))
         right_total = -sum(row[j] * result.coefficients[j] for j in range(n_react, len(species)))
         lines.append(f"   {row_name:<7} left {left_total:>4}   right {right_total:>4}")
+    if result.notes:
+        lines.append("")
+        lines.append("Notes")
+        for note in result.notes:
+            lines.append(f"   {note}")
     return "\n".join(lines)

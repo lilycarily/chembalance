@@ -157,3 +157,49 @@ class CliRobustnessTests(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("Internal error", err.getvalue())
         self.assertIn("boom", err.getvalue())
+
+
+class NoteTests(unittest.TestCase):
+    def test_changed_coefficients_are_noted(self) -> None:
+        p = run("balance", "3H2 + O2 -> H2O")
+        self.assertEqual(p.returncode, 0)
+        self.assertIn("2H2 + O2 -> 2H2O", p.stdout)
+        self.assertIn("replaced", p.stdout)
+        self.assertIn("not balanced", p.stdout)
+
+    def test_multiple_of_balanced_coefficients_says_already_balanced(self) -> None:
+        p = run("balance", "4H2 + 2O2 -> 4H2O")
+        self.assertIn("already balanced", p.stdout)
+
+    def test_unchanged_coefficients_have_no_note(self) -> None:
+        p = run("balance", "2H2 + O2 -> 2H2O")
+        self.assertNotIn("note:", p.stdout)
+        p = run("balance", "H2 + O2 -> H2O")
+        self.assertNotIn("note:", p.stdout)
+
+    def test_json_fields_for_replaced_coefficients(self) -> None:
+        data = json.loads(run("balance", "--json", "3H2 + O2 -> H2O").stdout)
+        self.assertTrue(data["given_coefficients_replaced"])
+        self.assertFalse(data["original_balanced"])
+        data = json.loads(run("balance", "--json", "4H2 + 2O2 -> 4H2O").stdout)
+        self.assertTrue(data["original_balanced"])
+        data = json.loads(run("balance", "--json", "H2 + O2 -> H2O").stdout)
+        self.assertFalse(data["given_coefficients_replaced"])
+        self.assertIsNone(data["original_balanced"])
+
+    def test_steps_include_notes(self) -> None:
+        p = run("balance", "--steps", "3H2 + O2 -> H2O")
+        self.assertIn("Notes", p.stdout)
+        self.assertIn("replaced", p.stdout)
+
+    def test_identical_sides_warning(self) -> None:
+        p = run("balance", "H2O -> H2O")
+        self.assertEqual(p.returncode, 0)
+        self.assertIn("same species", p.stdout)
+        p = run("balance", "H2 + O2 -> H2O")
+        self.assertNotIn("same species", p.stdout)
+
+    def test_electron_before_long_arrow_hint(self) -> None:
+        p = run("balance", "Cu2+ + 2e-->Cu")
+        self.assertEqual(p.returncode, 1)
+        self.assertIn("put a space between", p.stderr)

@@ -365,7 +365,10 @@ def parse_formula(text: str, offset: int = 0) -> Formula:
     if norm in ("e-", "e^-", "e"):
         if norm == "e":
             raise ParseError(
-                "'e' without a charge is not a species; write the electron as 'e-'", offset
+                "'e' without a charge is not a species; write the electron as 'e-'. "
+                "If this is an electron before the arrow '-->', put a space between "
+                "e- and -->",
+                offset,
             )
         return Formula(text=stripped, counts={}, charge=-1, is_electron=True)
     if norm in ("e+", "e^+"):

@@ -30,6 +30,7 @@ import re
 
 from .elements import CHARGE, ELEMENTS
 from .equation import Equation, Term, parse_equation
+from .formula import Formula
 from .errors import AmbiguousError, ChemBalanceError, UnbalanceableError
 from .linalg import nullspace, primitive_integer_vector
 from .lp import SimplexLimitError, maximize_margin
@@ -45,6 +46,8 @@ class BalanceResult:
     matrix: list[list[int]]
     duplicates_merged: list[str] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
+    given_coefficients_replaced: bool = False
+    original_balanced: bool | None = None
 
     @property
     def reactant_coefficients(self) -> list[int]:
@@ -171,6 +174,12 @@ def _balance_equation(text: str) -> BalanceResult:
 
 
 def _solve(eq: Equation) -> BalanceResult:
+    given = [t.given_coefficient for t in eq.species]
+    written = [
+        (t.given_coefficient if t.given_coefficient is not None else 1, t.formula)
+        for t in eq.species
+    ]
+    n_react_before = len(eq.reactants)
     eq.reactants, m1 = _merge_duplicates(eq.reactants)
     eq.products, m2 = _merge_duplicates(eq.products)
     notes = m1 + m2
@@ -200,13 +209,16 @@ def _solve(eq: Equation) -> BalanceResult:
             + (" and charge" if CHARGE in rows else "")
             + " (a species would have to move to the other side)"
         )
-    return BalanceResult(
+    result = BalanceResult(
         equation=eq,
         coefficients=ints,
         rows=rows,
         matrix=matrix,
         duplicates_merged=notes,
     )
+    _add_coefficient_notes(result, given, written, n_react_before)
+    _add_identity_note(result)
+    return result
 
 
 # A species written as one element, digits and a trailing sign, e.g. "I3-" or "Hg22+".
@@ -315,4 +327,61 @@ def _reading_hint(
             f"if it is a polyatomic species write {options}"
         )
     return "; ".join(parts)
+
+
+
+
+def _side_totals(
+    items: list[tuple[int, Formula]], n_react: int
+) -> tuple[list[dict[str, int]], list[int]]:
+    atoms: list[dict[str, int]] = [{}, {}]
+    charges = [0, 0]
+    for i, (coeff, formula) in enumerate(items):
+        side = 0 if i < n_react else 1
+        for el, n in formula.counts.items():
+            atoms[side][el] = atoms[side].get(el, 0) + coeff * n
+        charges[side] += coeff * formula.charge
+    return atoms, charges
+
+
+def _add_coefficient_notes(
+    result: BalanceResult,
+    given: list[int | None],
+    written: list[tuple[int, Formula]],
+    n_react_before: int,
+) -> None:
+    """Note when coefficients typed by the user differ from the balanced ones."""
+    if all(g is None for g in given):
+        return
+    if len(given) != len(result.coefficients) or result.duplicates_merged:
+        # Species were merged, so positions no longer line up; compare loosely.
+        changed = True
+    else:
+        changed = any(
+            g is not None and g != c for g, c in zip(given, result.coefficients, strict=True)
+        )
+    if not changed:
+        return
+    atoms, charges = _side_totals(written, n_react_before)
+    was_balanced = atoms[0] == atoms[1] and charges[0] == charges[1]
+    result.given_coefficients_replaced = True
+    result.original_balanced = was_balanced
+    result.notes.append(
+        "the coefficients you gave were replaced by the smallest balanced coefficients"
+        + (
+            "; the equation as written was already balanced, but not in smallest integers"
+            if was_balanced
+            else "; the equation as written was not balanced"
+        )
+    )
+
+
+def _add_identity_note(result: BalanceResult) -> None:
+    """Warn when both sides contain exactly the same species."""
+    left = sorted(t.formula.key for t in result.equation.reactants)
+    right = sorted(t.formula.key for t in result.equation.products)
+    if left == right:
+        result.notes.append(
+            "both sides contain the same species, so the equation describes no chemical change"
+        )
 
