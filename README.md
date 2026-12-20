@@ -250,9 +250,17 @@ chembalance/
   errors.py       error classes and codes
 tests/            unittest suite
 demo.sh           terminal demo
+docs/             demo GIF and MP4
 ```
 
 ## Demo
 
 `./demo.sh` runs a guided terminal demo. If `demo.cast` is present it is an
 asciinema recording of that demo (`asciinema play demo.cast`).
+
+Animated GIF of the demo (plays in any browser, no account needed):
+
+![ChemBalance terminal demo](docs/demo.gif)
+
+* [docs/demo.gif](docs/demo.gif): animated GIF, about 75 seconds (playback sped up 1.5x)
+* [docs/demo.mp4](docs/demo.mp4): the same demo as an MP4 video
