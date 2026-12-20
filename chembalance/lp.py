@@ -14,6 +14,7 @@ exponentially.
 from __future__ import annotations
 
 from fractions import Fraction
+from .budget import check_deadline
 
 #: Hard cap on simplex pivots; exceeding it raises :class:`SimplexLimitError`.
 MAX_PIVOTS = 20_000
@@ -71,6 +72,7 @@ def maximize_margin(rows: list[list[Fraction]]) -> Fraction:
     pivots = 0
     total_cols = n_struct + n_con
     while True:
+        check_deadline()
         entering = next((c for c in range(total_cols) if obj[c] < 0), None)
         if entering is None:
             break

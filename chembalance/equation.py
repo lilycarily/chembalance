@@ -19,6 +19,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from .budget import check_deadline
 from .errors import (
     AmbiguousError,
     EmptyInputError,
@@ -99,6 +100,7 @@ def find_arrows(text: str) -> list[tuple[int, str]]:
     found: list[tuple[int, str]] = []
     i = 0
     while i < len(text):
+        check_deadline()
         for arrow in ARROWS:
             if text.startswith(arrow, i):
                 found.append((i, arrow))

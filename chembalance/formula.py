@@ -17,6 +17,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from .elements import ELECTRON, ELEMENTS
+from .budget import check_deadline
 from .errors import AmbiguousError, InputTooLargeError, ParseError
 from .limits import (
     MAX_FORMULA_LENGTH,
@@ -303,6 +304,7 @@ def _parse_group_sequence(text: str, offset: int) -> dict[str, int]:
     counts: dict[str, int] = {}
     n = len(text)
     while sc.pos < n:
+        check_deadline()
         ch = sc.peek()
         start = sc.pos
         if ch in _OPEN:

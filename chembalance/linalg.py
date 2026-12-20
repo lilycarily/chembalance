@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from fractions import Fraction
 from math import gcd, lcm
+from .budget import check_deadline
 
 Matrix = list[list[Fraction]]
 
@@ -24,6 +25,7 @@ def rref(matrix: Matrix) -> tuple[Matrix, list[int]]:
     pivots: list[int] = []
     r = 0
     for c in range(cols):
+        check_deadline()
         pivot = next((i for i in range(r, rows) if m[i][c] != 0), None)
         if pivot is None:
             continue

@@ -119,7 +119,7 @@ One command runs the whole suite from a clean checkout:
 python -m unittest discover -s tests -v
 ```
 
-The suite contains 240 tests.
+The suite contains 245 tests.
 
 The suite has unit tests for the formula and equation parsers, a table of 38
 textbook reactions (including redox, ionic and hydrate reactions) compared with
@@ -204,9 +204,13 @@ or H), whereas ChemBalance gives `Mn^2+ + H2O2 + 2OH^- -> MnO2 + 2H2O`
 * **Fail fast on size.** Limits are in `chembalance/limits.py`: equation length
   1000 characters, 20 species per side, formula length 200, numbers of at most 4
   digits (subscript at most 9999), nesting depth 20, 10 hydrate parts.
-* **Time guard.** Every balance runs under a 10 second wall-clock limit on
-  Linux and macOS (via `SIGALRM` in `chembalance/budget.py`) as a second line
-  of defence behind the size limits.
+* **Time guard.** Every balance runs under a 10 second wall-clock limit
+  (`chembalance/budget.py`) as a second line of defence behind the size limits.
+  The limit is a cooperative deadline: the parsing, matrix elimination, linear
+  programming and alternative-reading loops check the clock regularly, so it
+  works on every platform, including Windows. On Linux and macOS a `SIGALRM`
+  timer is armed as well. Exceeding the limit gives the error code `timeout`
+  and exit code 1.
 * **Notes.** If coefficients typed by the user are replaced, a `note:` line says
   so and whether the equation as written was already balanced; `--json` has
   `given_coefficients_replaced` and `original_balanced`. If both sides contain
@@ -227,7 +231,7 @@ or H), whereas ChemBalance gives `Mn^2+ + H2O2 + 2OH^- -> MnO2 + 2H2O`
 | Unbalanceable | element only on one side, charge not conserved, a species that would need coefficient 0 |
 | Notation | nested brackets, square brackets, hydrates with the separator characters above and `.` before a digit, all charge styles listed above, Unicode arrows and minus signs, state symbols, leading coefficients |
 | Charge reading | `I2 + I- -> I3-`, `N3- + H+ -> HN3`, `Hg22+ + Cl- -> Hg2Cl2` succeed through the alternative reading, with a note; `Fe3+ + e- -> Fe2+` keeps the default reading |
-| Performance | the reviewer's 172-character, high-nullity equation returns an "ambiguous" error in well under 1 second; a 10 second time limit guards every run on Linux and macOS |
+| Performance | the reviewer's 172-character, high-nullity equation returns an "ambiguous" error in well under 1 second; a 10 second time limit guards every run on every platform |
 | Notes | replaced user coefficients (`3H2 + O2 -> H2O`), identical sides (`H2O -> H2O`), `e-->` hint to put a space between `e-` and `-->` |
 | Stoichiometry errors | mass units for a zero-mass species (`e-=1g`) are rejected with a message; unexpected exceptions end in a clean error and exit code 1 |
 

@@ -23,6 +23,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from fractions import Fraction
 
+from .budget import check_deadline
 from .budget import time_limit
 import copy
 import itertools
@@ -422,6 +423,7 @@ def _balance_with_alternatives(text: str) -> BalanceResult:
     successes: list[tuple[BalanceResult, list[str]]] = []
     choices = [[None, *alts] for _, alts in spots]
     for combo in itertools.product(*choices):
+        check_deadline()
         if all(c is None for c in combo):
             continue
         trial = copy.deepcopy(eq)
