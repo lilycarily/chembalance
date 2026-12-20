@@ -105,7 +105,8 @@ The tool also works on Windows consoles that do not use UTF-8, such as the
 Traditional-Chinese console with code page 950. If the output encoding cannot
 represent the Unicode symbols, the command line writes ASCII equivalents
 instead (for example H2O instead of H₂O, "->" instead of "→", "." instead
-of "·") and never stops with an encoding error. JSON output then escapes
+of "·", and Cr2O7^2- instead of Cr2O7²⁻, so superscript charges
+keep the caret form and the output can be pasted back as input) and never stops with an encoding error. JSON output then escapes
 non-ASCII characters as \uXXXX, which any JSON reader accepts. To get the
 Unicode output, run with UTF-8 mode, for example set PYTHONUTF8=1 before the
 command (or use Windows Terminal with code page 65001).
@@ -118,7 +119,7 @@ One command runs the whole suite from a clean checkout:
 python -m unittest discover -s tests -v
 ```
 
-The suite contains 170 tests.
+The suite contains 174 tests.
 
 The suite has unit tests for the formula and equation parsers, a table of 38
 textbook reactions (including redox, ionic and hydrate reactions) compared with
