@@ -7,6 +7,7 @@ import subprocess
 import sys
 import unittest
 from pathlib import Path
+from tests.streams import decode_output
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -17,7 +18,7 @@ def steps(text: str) -> str:
         cwd=ROOT, capture_output=True, timeout=20,
     )
     assert p.returncode == 0, p.stderr
-    return p.stdout.decode("utf-8")
+    return decode_output(p.stdout, "utf-8")
 
 
 class CatalystStepsTests(unittest.TestCase):

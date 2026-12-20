@@ -9,6 +9,7 @@ import unittest
 from pathlib import Path
 
 from chembalance.formula import _FOOD_WORDS, _cased_as_elements
+from tests.streams import decode_output
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -33,7 +34,7 @@ class FoodSpellingTests(unittest.TestCase):
             with self.subTest(encoding=encoding):
                 p = run(encoding, "balance", "Banana + Apple -> Pie")
                 self.assertEqual(p.returncode, 1)
-                err = p.stderr.decode(encoding)
+                err = decode_output(p.stderr, encoding)
                 self.assertTrue(err.startswith("Malformed input"), err)
                 self.assertIn(
                     "'Banana' looks like food, not a chemical formula "
@@ -45,7 +46,7 @@ class FoodSpellingTests(unittest.TestCase):
     def test_food_word_without_split_keeps_plain_message(self) -> None:
         p = run("utf-8", "balance", "apple -> pie")
         self.assertEqual(p.returncode, 1)
-        err = p.stderr.decode("utf-8")
+        err = decode_output(p.stderr, "utf-8")
         self.assertIn("'apple' looks like food, not a chemical formula at", err)
         self.assertNotIn("though", err)
 
@@ -59,20 +60,20 @@ class BananaNoteTests(unittest.TestCase):
     def test_bananas_gets_one_note(self) -> None:
         p = run("utf-8", "balance", "BaNaNa -> Ba + 2Na")
         self.assertEqual(p.returncode, 0, p.stderr)
-        lines = p.stdout.decode("utf-8").splitlines()
+        lines = decode_output(p.stdout, "utf-8").splitlines()
         self.assertEqual(lines[0], "BaNaNa -> Ba + 2Na")
         self.assertEqual(lines[1:], ["note: a banana, chemically speaking"])
 
     def test_no_note_without_bananas(self) -> None:
         p = run("utf-8", "balance", "H2 + O2 -> H2O")
-        self.assertNotIn("banana", p.stdout.decode("utf-8"))
+        self.assertNotIn("banana", decode_output(p.stdout, "utf-8"))
 
     def test_bananas_error_unchanged(self) -> None:
         # Malformed input that mentions BaNaNa stays a plain error (notes are
         # only printed for successful balances).
         p = run("utf-8", "balance", "BaNaNa) -> Ba")
         self.assertEqual(p.returncode, 1)
-        self.assertNotIn("banana, chemically", p.stderr.decode("utf-8"))
+        self.assertNotIn("banana, chemically", decode_output(p.stderr, "utf-8"))
 
 
 if __name__ == "__main__":

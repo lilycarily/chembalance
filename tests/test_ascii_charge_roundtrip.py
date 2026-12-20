@@ -16,6 +16,7 @@ from pathlib import Path
 from chembalance.console import transliterate
 from chembalance.equation import find_arrows, parse_equation
 from tests.helpers import coefficients
+from tests.streams import decode_output
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -65,7 +66,7 @@ class AsciiChargeRoundTripTests(unittest.TestCase):
                 self.assertEqual(utf8.returncode, 0, utf8.stderr)
                 fallback = run(encoding, "balance", equation)
                 self.assertEqual(fallback.returncode, 0, fallback.stderr)
-                text = fallback.stdout.decode(encoding).strip()
+                text = decode_output(fallback.stdout, encoding).strip()
                 self.assertTrue(text.isascii(), text)
                 self.assertEqual(len(find_arrows(text)), 1, text)
 
@@ -74,13 +75,13 @@ class AsciiChargeRoundTripTests(unittest.TestCase):
                 # Balancing the fallback output gives the same balanced equation.
                 again = run("utf-8", "balance", text)
                 self.assertEqual(again.returncode, 0, again.stderr)
-                self.assertEqual(again.stdout.decode("utf-8").strip(), text)
+                self.assertEqual(decode_output(again.stdout, "utf-8").strip(), text)
                 # And the balanced result matches the UTF-8 result, species-wise.
                 self.assertEqual(
-                    species(text), species(utf8.stdout.decode("utf-8").strip())
+                    species(text), species(decode_output(utf8.stdout, "utf-8").strip())
                 )
                 self.assertEqual(
-                    coefficients(text), coefficients(utf8.stdout.decode("utf-8").strip())
+                    coefficients(text), coefficients(decode_output(utf8.stdout, "utf-8").strip())
                 )
 
     def test_round_trip_ascii_console(self) -> None:
@@ -92,7 +93,7 @@ class AsciiChargeRoundTripTests(unittest.TestCase):
     def test_steps_output_charges_round_trip(self) -> None:
         p = run("ascii", "balance", "--steps", "Cr2O7\u00b2\u207b + H+ + Fe\u00b2\u207a -> Cr\u00b3\u207a + Fe\u00b3\u207a + H2O")
         self.assertEqual(p.returncode, 0, p.stderr)
-        first = p.stdout.decode("ascii").splitlines()[0]
+        first = decode_output(p.stdout, "ascii").splitlines()[0]
         self.assertEqual(first, "Cr2O7^2- + 14H+ + 6Fe^2+ -> 2Cr^3+ + 6Fe^3+ + 7H2O")
 
 

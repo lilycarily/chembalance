@@ -7,6 +7,7 @@ import subprocess
 import sys
 import unittest
 from pathlib import Path
+from tests.streams import decode_output
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -22,7 +23,7 @@ def run(encoding: str, *args: str) -> subprocess.CompletedProcess[bytes]:
 
 def err(encoding: str, text: str) -> tuple[int, str]:
     p = run(encoding, "balance", text)
-    return p.returncode, p.stderr.decode(encoding)
+    return p.returncode, decode_output(p.stderr, encoding)
 
 
 class NoArrowFoodTests(unittest.TestCase):
@@ -82,8 +83,8 @@ class CapitalisedFoodTests(unittest.TestCase):
             with self.subTest(text=text):
                 p = run("utf-8", "balance", text)
                 self.assertEqual(p.returncode, 0, p.stderr)
-                self.assertEqual(p.stdout.decode("utf-8").splitlines()[0], expected)
-                self.assertNotIn("food", p.stdout.decode("utf-8"))
+                self.assertEqual(decode_output(p.stdout, "utf-8").splitlines()[0], expected)
+                self.assertNotIn("food", decode_output(p.stdout, "utf-8"))
 
     def test_unknown_element_non_food_unchanged(self) -> None:
         code, e = err("utf-8", "Xx -> O2")
@@ -106,7 +107,7 @@ class FullwidthTests(unittest.TestCase):
     def test_fullwidth_equation_balances(self) -> None:
         p = run("utf-8", "balance", "\uff28\uff12 + \uff2f\uff12 \u2192 \uff28\uff12\uff2f")
         self.assertEqual(p.returncode, 0, p.stderr)
-        self.assertEqual(p.stdout.decode("utf-8").strip(), "2H2 + O2 \u2192 2H2O")
+        self.assertEqual(decode_output(p.stdout, "utf-8").strip(), "2H2 + O2 \u2192 2H2O")
 
     def test_fullwidth_caret_position_maps_to_original(self) -> None:
         code, e = err("utf-8", "\uff28\uff12\uff2f) -> H2O")

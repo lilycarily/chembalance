@@ -10,6 +10,7 @@ from pathlib import Path
 
 from chembalance.formula import parse_formula
 from chembalance.width import display_width
+from tests.streams import decode_output
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -60,13 +61,13 @@ class CaretAlignmentTests(unittest.TestCase):
                 with self.subTest(encoding=encoding, text=text):
                     p = run(encoding, "balance", text)
                     self.assertEqual(p.returncode, 1)
-                    err = p.stderr.decode(encoding)
+                    err = decode_output(p.stderr, encoding)
                     self.assertIn("^", err)
                     self.assertTrue(caret_is_aligned(err), err)
 
     def test_cjk_caret_is_at_the_end(self) -> None:
         p = run("utf-8", "balance", "\u4eca\u5929\u5929\u6c23\u5f88\u597d")
-        lines = p.stderr.decode("utf-8").rstrip("\n").split("\n")
+        lines = decode_output(p.stderr, "utf-8").rstrip("\n").split("\n")
         self.assertEqual(lines[-1].index("^"), 2 + 12)
 
 
@@ -74,7 +75,7 @@ class LowercaseHintTests(unittest.TestCase):
     def message(self, text: str) -> str:
         p = run("utf-8", "balance", text)
         self.assertEqual(p.returncode, 1)
-        return p.stderr.decode("utf-8")
+        return decode_output(p.stderr, "utf-8")
 
     def test_banana_has_no_nana_hint(self) -> None:
         err = self.message("Banana + Apple -> Pie")
@@ -98,19 +99,19 @@ class EasterEggTests(unittest.TestCase):
     def test_water_being_water(self) -> None:
         p = run("utf-8", "balance", "H2O -> H2O")
         self.assertEqual(p.returncode, 0)
-        out = p.stdout.decode("utf-8")
+        out = decode_output(p.stdout, "utf-8")
         self.assertIn("same species", out)
         self.assertIn("water being water", out)
 
     def test_other_identical_sides_have_no_water_note(self) -> None:
         p = run("utf-8", "balance", "NaCl -> NaCl")
         self.assertEqual(p.returncode, 0)
-        self.assertNotIn("water being water", p.stdout.decode("utf-8"))
+        self.assertNotIn("water being water", decode_output(p.stdout, "utf-8"))
 
     def test_fruit_hint_is_still_malformed(self) -> None:
         p = run("utf-8", "balance", "Banana + Apple -> Pie")
         self.assertEqual(p.returncode, 1)
-        err = p.stderr.decode("utf-8")
+        err = decode_output(p.stderr, "utf-8")
         self.assertTrue(err.startswith("Malformed input"), err)
         self.assertIn("looks like food, not a chemical formula", err)
 
@@ -118,7 +119,7 @@ class EasterEggTests(unittest.TestCase):
         for text in ("Banana + Apple -> Pie", "H2O -> H2O"):
             p = run("cp950", "balance", text)
             self.assertNotIn(b"Internal error", p.stderr)
-            (p.stdout + p.stderr).decode("cp950")
+            decode_output((p.stdout + p.stderr), "cp950")
 
 
 if __name__ == "__main__":

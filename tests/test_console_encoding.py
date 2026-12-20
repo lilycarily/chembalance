@@ -16,6 +16,7 @@ from pathlib import Path
 
 from chembalance.cli import main
 from chembalance.console import is_utf8, transliterate
+from tests.streams import decode_output
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -31,8 +32,8 @@ def run_in_process(encoding: str, *args: str) -> tuple[int, str, str]:
         err.flush()
     return (
         code,
-        out_buf.getvalue().decode(encoding).replace("\r\n", "\n"),
-        err_buf.getvalue().decode(encoding).replace("\r\n", "\n"),
+        decode_output(out_buf.getvalue(), encoding).replace("\r\n", "\n"),
+        decode_output(err_buf.getvalue(), encoding).replace("\r\n", "\n"),
     )
 
 
@@ -121,11 +122,11 @@ class ConsoleEncodingCliTests(unittest.TestCase):
     def check_subprocess(self, encoding: str) -> None:
         p = run_subprocess(encoding, "balance", "H2 + O2 \u2192 H\u2082O")
         self.assertEqual(p.returncode, 0, p.stderr)
-        self.assertEqual(p.stdout.decode(encoding).strip(), "2H2 + O2 -> 2H2O")
+        self.assertEqual(decode_output(p.stdout, encoding).strip(), "2H2 + O2 -> 2H2O")
         self.assertEqual(p.stderr, b"")
         p = run_subprocess(encoding, "balance", "--json", "H2 + O2 H2O")
         self.assertEqual(p.returncode, 1)
-        self.assertEqual(json.loads(p.stdout.decode("ascii"))["error"]["code"], "malformed")
+        self.assertEqual(json.loads(decode_output(p.stdout, "ascii"))["error"]["code"], "malformed")
 
     def test_subprocess_cp950(self) -> None:
         self.check_subprocess("cp950")
@@ -137,7 +138,7 @@ class ConsoleEncodingCliTests(unittest.TestCase):
     def test_utf8_output_unchanged(self) -> None:
         p = run_subprocess("utf-8", "balance", "H2 + O2 \u2192 H\u2082O")
         self.assertEqual(p.returncode, 0, p.stderr)
-        self.assertEqual(p.stdout.decode("utf-8").strip(), "2H2 + O2 \u2192 2H\u2082O")
+        self.assertEqual(decode_output(p.stdout, "utf-8").strip(), "2H2 + O2 \u2192 2H\u2082O")
         p = run_subprocess("utf-8", "balance", "--json", "H2 + O2 \u2192 H\u2082O")
         self.assertIn("\u2192".encode("utf-8"), p.stdout)
 
