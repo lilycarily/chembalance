@@ -170,6 +170,51 @@ def _split_charge(text: str, offset: int) -> tuple[str, int]:
     return text, 0
 
 
+
+#: Everyday words that are sometimes typed where a formula belongs.
+_FOOD_WORDS = frozenset({
+    "banana", "bananas", "apple", "apples", "pie", "orange", "grape", "lemon",
+    "pear", "bread", "cake", "pizza", "coffee", "tea", "milk", "cheese",
+})
+
+
+def _cased_as_elements(word: str) -> str | None:
+    """Split a lowercase word into element symbols, properly capitalised.
+
+    Returns e.g. 'NaCl' for 'nacl' or 'Co' for 'co', or None if the letters
+    cannot be read as a sequence of element symbols.
+    """
+    n = len(word)
+    best: list[str | None] = [None] * (n + 1)
+    best[n] = ""
+    for i in range(n - 1, -1, -1):
+        for size in (2, 1):
+            if i + size > n:
+                continue
+            symbol = word[i].upper() + word[i + 1:i + size]
+            rest = best[i + size]
+            if symbol in ELEMENTS and rest is not None:
+                best[i] = symbol + rest
+                break
+    return best[0]
+
+
+def _lowercase_hint(text: str, start: int, end: int) -> str:
+    """Hint for unexpected lowercase text; empty when nothing useful can be said."""
+    word = text[start:end]
+    b = start
+    while b > 0 and text[b - 1].isascii() and text[b - 1].isalpha():
+        b -= 1
+    token = text[b:end]
+    if token.lower() in _FOOD_WORDS:
+        return f"; '{token}' looks like food, not a chemical formula"
+    suggestion = _cased_as_elements(word)
+    if suggestion is None:
+        return ""
+    return ("; element symbols start with a capital letter "
+            f"(did you mean '{suggestion}'?)")
+
+
 class _Scanner:
     """Cursor over one formula part with helpers for numbers and errors."""
 
@@ -258,12 +303,7 @@ def _parse_group_sequence(text: str, offset: int) -> dict[str, int]:
             while end < n and text[end].isascii() and text[end].islower():
                 end += 1
             word = text[start:end]
-            cap = word[0].upper() + word[1:]
-            hint = ""
-            if cap in ELEMENTS or word[0].upper() in ELEMENTS:
-                suggestion = cap if cap in ELEMENTS else word[0].upper() + word[1:]
-                hint = ("; element symbols start with a capital letter "
-                       f"(did you mean '{suggestion}'?)")
+            hint = _lowercase_hint(text, start, end)
             raise sc.error(f"unexpected lowercase text '{word}'{hint}", start)
         elif ch in _DIGITS:
             raise sc.error("number without an element or group before it", start)
