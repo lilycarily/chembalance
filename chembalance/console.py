@@ -1,0 +1,149 @@
+"""Make CLI output safe on consoles whose encoding is not UTF-8.
+
+On a UTF-8 stream nothing changes.  On any other stream (for example a
+Traditional-Chinese Windows console using cp950, or a plain ASCII stream)
+every write is transliterated to characters that the stream can encode, so
+printing never raises UnicodeEncodeError:
+
+* chemical symbols get readable ASCII forms: H2O for H₂O, "->" for →,
+  "." for ·, "-" for ⁻;
+* any other character the encoding cannot represent is replaced by its ASCII
+  compatibility decomposition, or by "?".
+
+On a non-UTF-8 stream the mapped symbols are always written in their ASCII
+form, even if the encoding could represent them, so redirected output stays
+plain ASCII.  When the written text contains a caret line (a lone ^ under an
+echoed input), the caret is moved to follow its character if a replacement
+such as "->" for → is wider, so the caret
+still points at the same character.
+"""
+
+from __future__ import annotations
+
+import sys
+import unicodedata
+from typing import Any, TextIO
+
+_READABLE: dict[str, str] = {
+    "→": ">",
+    "⟶": ">",
+    "⇒": ">",
+    "⇌": "=",
+    "⇔": "=",
+    "·": ".",
+    "•": ".",
+    "⋅": ".",
+    "∙": ".",
+    "−": "-",
+    "–": "-",
+    "⁺": "+",
+    "⁻": "-",
+}
+for _i, _c in enumerate("₀₁₂₃₄₅₆₇₈₉"):
+    _READABLE[_c] = str(_i)
+for _i, _c in enumerate("⁰¹²³⁴⁵⁶⁷⁸⁹"):
+    _READABLE[_c] = str(_i)
+
+_READABLE.update({"→": "->", "⟶": "-->", "⇒": "=>", "⇌": "<=>", "⇔": "<=>"})
+
+
+def is_utf8(encoding: str | None) -> bool:
+    """True if *encoding* is a UTF-8 encoding (including Windows code page 65001)."""
+    if not encoding:
+        return False
+    name = encoding.lower().replace("_", "-")
+    return name in {"utf-8", "utf8", "utf-8-sig", "cp65001", "65001"}
+
+
+def _encodable(text: str, encoding: str) -> bool:
+    try:
+        text.encode(encoding)
+    except UnicodeEncodeError:
+        return False
+    except LookupError:
+        return all(ord(c) < 128 for c in text)
+    return True
+
+
+def _replace(ch: str, encoding: str) -> str:
+    rep = _READABLE.get(ch)
+    if rep is not None:
+        return rep
+    if _encodable(ch, encoding):
+        return ch
+    decomposed = unicodedata.normalize("NFKD", ch)
+    kept = "".join(c for c in decomposed if c != ch and _encodable(c, encoding))
+    return kept or "?"
+
+
+def transliterate(text: str, encoding: str) -> str:
+    """Return *text* rewritten so that it can be encoded with *encoding*."""
+    if all(ord(c) < 128 for c in text):
+        return text
+    lines = text.split("\n")
+    new_lines: list[str] = []
+    maps: list[list[int]] = []
+    for line in lines:
+        pieces: list[str] = []
+        index_map = [0]
+        for ch in line:
+            if ord(ch) < 128:
+                rep = ch
+            else:
+                rep = _replace(ch, encoding)
+            pieces.append(rep)
+            index_map.append(index_map[-1] + len(rep))
+        new_lines.append("".join(pieces))
+        maps.append(index_map)
+    for i in range(1, len(lines)):
+        line = lines[i]
+        if line.strip() == "^":
+            col = line.index("^")
+            prev = maps[i - 1]
+            if col < len(prev):
+                new_col = prev[col]
+            else:
+                new_col = prev[-1] + (col - len(prev) + 1)
+            new_lines[i] = " " * new_col + "^" + line[col + 1:]
+    return "\n".join(new_lines)
+
+
+class SafeStream:
+    """Wrap a text stream and transliterate writes the stream cannot encode."""
+
+    def __init__(self, stream: TextIO) -> None:
+        self._stream = stream
+        self.encoding: str = getattr(stream, "encoding", None) or "ascii"
+
+    def write(self, text: str) -> int:
+        safe = transliterate(text, self.encoding)
+        try:
+            self._stream.write(safe)
+        except UnicodeEncodeError:  # last-resort guard: never crash on encoding
+            self._stream.write(safe.encode("ascii", "replace").decode("ascii"))
+        return len(text)
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._stream, name)
+
+
+def install() -> None:
+    """Wrap sys.stdout and sys.stderr when their encoding is not UTF-8."""
+    for name in ("stdout", "stderr"):
+        stream = getattr(sys, name, None)
+        if stream is None or isinstance(stream, SafeStream):
+            continue
+        if not is_utf8(getattr(stream, "encoding", None)):
+            setattr(sys, name, SafeStream(stream))
+
+
+def json_ensure_ascii() -> bool:
+    """True when JSON written to stdout should escape non-ASCII characters.
+
+    Escaping keeps JSON valid ASCII (decodable as UTF-8, as the JSON standard
+    requires) and json.loads restores the original characters.
+    """
+    stream = sys.stdout
+    if isinstance(stream, SafeStream):
+        return True
+    return not is_utf8(getattr(stream, "encoding", None))

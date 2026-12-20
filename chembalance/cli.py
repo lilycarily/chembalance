@@ -17,6 +17,7 @@ from collections.abc import Sequence
 
 from . import __version__
 from .balancer import BalanceResult, balance_equation
+from .console import install, json_ensure_ascii
 from .equation import Term
 from .errors import ChemBalanceError
 from .steps import explain
@@ -94,7 +95,7 @@ def _run_balance(args: argparse.Namespace) -> int:
         result = balance_equation(args.equation)
     except ChemBalanceError as err:
         if args.json:
-            print(json.dumps(error_to_dict(err), ensure_ascii=False))
+            print(json.dumps(error_to_dict(err), ensure_ascii=json_ensure_ascii()))
         else:
             print(err.format(args.equation), file=sys.stderr)
         return 1
@@ -102,7 +103,7 @@ def _run_balance(args: argparse.Namespace) -> int:
         data = result_to_dict(result)
         if args.steps:
             data["steps"] = explain(result)
-        print(json.dumps(data, ensure_ascii=False, indent=2))
+        print(json.dumps(data, ensure_ascii=json_ensure_ascii(), indent=2))
     else:
         print(result.balanced)
         for note in result.notes:
@@ -119,6 +120,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     Unexpected exceptions are turned into a short error message and exit code 1
     instead of a traceback, so the command line never crashes visibly.
     """
+    install()  # ASCII fallback on consoles that cannot encode UTF-8 output
     try:
         return _dispatch(argv)
     except ChemBalanceError as err:  # errors that escaped a subcommand handler

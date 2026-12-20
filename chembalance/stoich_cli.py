@@ -7,6 +7,7 @@ import json
 import sys
 from decimal import Decimal
 
+from .console import json_ensure_ascii
 from .errors import ChemBalanceError, ParseError
 from .stoich import StoichResult, compute
 
@@ -113,12 +114,12 @@ def run_stoich(args: argparse.Namespace) -> int:
         result = compute(args.equation, amounts, args.target, args.actual)
     except ChemBalanceError as err:
         if args.json:
-            print(json.dumps(error_to_dict(err), ensure_ascii=False))
+            print(json.dumps(error_to_dict(err), ensure_ascii=json_ensure_ascii()))
         else:
             print(err.format(args.equation), file=sys.stderr)
         return 1
     if args.json:
-        print(json.dumps(to_dict(result), ensure_ascii=False, indent=2))
+        print(json.dumps(to_dict(result), ensure_ascii=json_ensure_ascii(), indent=2))
     else:
         print(format_text(result))
     return 0
