@@ -61,6 +61,20 @@ class Equation:
         return self.reactants + self.products
 
 
+def _normalise_fullwidth(text: str) -> str:
+    """Map fullwidth ASCII characters (U+FF01-U+FF5E) to ASCII, one for one.
+
+    Each such character maps to exactly one ASCII character, so positions in
+    error messages still point at the same place in the original input.
+    Superscripts, subscripts and arrows are outside this range and untouched.
+    """
+    if all(ord(c) < 0xFF01 or ord(c) > 0xFF5E for c in text):
+        return text
+    return "".join(
+        chr(ord(c) - 0xFEE0) if 0xFF01 <= ord(c) <= 0xFF5E else c for c in text
+    )
+
+
 def _normalise_arrows(text: str) -> str:
     """Turn Unicode minus signs into '-' so that '−>' is read as an arrow."""
     return "".join("-" if c in _DASHES else c for c in text)
@@ -204,7 +218,7 @@ def parse_equation(text: str) -> Equation:
             f"{MAX_EQUATION_LENGTH} are allowed",
             0,
         )
-    norm = _normalise_arrows(text)
+    norm = _normalise_arrows(_normalise_fullwidth(text))
     for bad in ("<->", "<=>", "⇌", "⇔", "<-"):
         at = norm.find(bad)
         if at != -1:
@@ -213,7 +227,12 @@ def parse_equation(text: str) -> Equation:
             )
     arrows = find_arrows(norm)
     if not arrows:
-        raise ParseError("no reaction arrow found; use '->', '=' or '→'", len(norm.rstrip()))
+        from .formula import no_arrow_food_hint
+
+        raise ParseError(
+            "no reaction arrow found; use '->', '=' or '→'" + no_arrow_food_hint(text),
+            len(norm.rstrip()),
+        )
     if len(arrows) > 1:
         raise AmbiguousError(
             f"{len(arrows)} reaction arrows found; an equation must have exactly one",

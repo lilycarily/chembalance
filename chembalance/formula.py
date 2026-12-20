@@ -217,6 +217,27 @@ def _element_parts(spelled: str) -> list[str]:
     return parts
 
 
+def food_hint(token: str) -> str:
+    """Food hint for *token* (already known to be a food word), with its element spelling."""
+    hint = f"; '{token}' looks like food, not a chemical formula"
+    spelled = _cased_as_elements(token.lower())
+    if spelled is not None:
+        parts = _element_parts(spelled)
+        hint += (
+            f" (though {spelled} = {' + '.join(parts)} works as a formula,"
+            " if you insist)"
+        )
+    return hint
+
+
+def no_arrow_food_hint(text: str) -> str:
+    """Food hint when the whole input (trimmed) is a food word, else ''."""
+    token = text.strip()
+    if token.isascii() and token.isalpha() and token.lower() in _FOOD_WORDS:
+        return food_hint(token)
+    return ""
+
+
 def _lowercase_hint(text: str, start: int, end: int) -> str:
     """Hint for unexpected lowercase text; empty when nothing useful can be said."""
     word = text[start:end]
@@ -225,20 +246,17 @@ def _lowercase_hint(text: str, start: int, end: int) -> str:
         b -= 1
     token = text[b:end]
     if token.lower() in _FOOD_WORDS:
-        hint = f"; '{token}' looks like food, not a chemical formula"
-        spelled = _cased_as_elements(token.lower())
-        if spelled is not None:
-            parts = _element_parts(spelled)
-            hint += (
-                f" (though {spelled} = {' + '.join(parts)} works as a formula,"
-                " if you insist)"
-            )
-        return hint
+        return food_hint(token)
     suggestion = _cased_as_elements(word)
     if suggestion is None:
         return ""
+    options = [suggestion]
+    caps = word.upper()
+    if len(word) > 1 and caps != suggestion and all(ch in ELEMENTS for ch in caps):
+        options.append(caps)
+    quoted = " or ".join(f"'{o}'" for o in options)
     return ("; element symbols start with a capital letter "
-            f"(did you mean '{suggestion}'?)")
+            f"(did you mean {quoted}?)")
 
 
 class _Scanner:
@@ -319,7 +337,15 @@ def _parse_group_sequence(text: str, offset: int) -> dict[str, int]:
                 sc.pos += 1
             symbol = text[start:sc.pos]
             if symbol not in ELEMENTS:
-                raise sc.error(f"unknown element symbol '{symbol}'", start)
+                end = sc.pos
+                while end < n and text[end].isascii() and text[end].isalpha():
+                    end += 1
+                b = start
+                while b > 0 and text[b - 1].isascii() and text[b - 1].isalpha():
+                    b -= 1
+                token = text[b:end]
+                hint = food_hint(token) if token.lower() in _FOOD_WORDS else ""
+                raise sc.error(f"unknown element symbol '{symbol}'{hint}", start)
             k = 1
             if sc.peek() and sc.peek() in _DIGITS:
                 k = sc.read_number("subscript")

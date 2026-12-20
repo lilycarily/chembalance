@@ -50,7 +50,7 @@ class CaretAlignmentTests(unittest.TestCase):
         "\u4eca\u5929\u5929\u6c23\u5f88\u597d",
         "H2O -> \U0001f355",
         "H2O + \u4eca -> H2",
-        "\uff28\uff12 -> H2",
+        "\uff28\uff12\uff2f) -> H2O",
         "H2O) + O2 -> H2O",
     ]
 
@@ -87,7 +87,7 @@ class LowercaseHintTests(unittest.TestCase):
 
     def test_helpful_hints_remain(self) -> None:
         self.assertIn("did you mean 'H'?", self.message("h2 + o2 -> h2o"))
-        self.assertIn("did you mean 'Co'?", self.message("co2 -> c + o2"))
+        self.assertIn("did you mean 'Co' or 'CO'?", self.message("co2 -> c + o2"))
 
     def test_unsplittable_lowercase_has_no_hint(self) -> None:
         err = self.message("xyz -> X")

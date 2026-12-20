@@ -95,6 +95,9 @@ def _caret_index(src: str, col: int) -> int:
 
 def transliterate(text: str, encoding: str) -> str:
     """Return *text* rewritten so that it can be encoded with *encoding*."""
+    # On a non-UTF-8 stream the arrow becomes '->', which would otherwise
+    # repeat the '->' already listed: say "use '->' or '='" instead.
+    text = text.replace("use '->', '=' or '\u2192'", "use '->' or '='")
     if all(ord(c) < 128 for c in text):
         return text
     lines = text.split("\n")
