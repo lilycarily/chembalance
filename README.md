@@ -99,6 +99,17 @@ only for liquid water (density taken as 1 g/mL). A reactant without an amount is
 assumed to be in excess. If `--actual` is given and there is only one product,
 `--target` may be omitted.
 
+### Windows note
+
+The tool also works on Windows consoles that do not use UTF-8, such as the
+Traditional-Chinese console with code page 950. If the output encoding cannot
+represent the Unicode symbols, the command line writes ASCII equivalents
+instead (for example H2O instead of H₂O, "->" instead of "→", "." instead
+of "·") and never stops with an encoding error. JSON output then escapes
+non-ASCII characters as \uXXXX, which any JSON reader accepts. To get the
+Unicode output, run with UTF-8 mode, for example set PYTHONUTF8=1 before the
+command (or use Windows Terminal with code page 65001).
+
 ## Tests
 
 One command runs the whole suite from a clean checkout:
@@ -107,7 +118,7 @@ One command runs the whole suite from a clean checkout:
 python -m unittest discover -s tests -v
 ```
 
-The suite contains 160 tests.
+The suite contains 170 tests.
 
 The suite has unit tests for the formula and equation parsers, a table of 38
 textbook reactions (including redox, ionic and hydrate reactions) compared with
@@ -238,6 +249,7 @@ found were fixed, each with regression tests.
 chembalance/
   __main__.py     python -m chembalance
   cli.py          argument parsing and output
+  console.py      ASCII fallback for non-UTF-8 consoles
   equation.py     equation parsing (arrows, separators, coefficients)
   formula.py      formula parsing (groups, hydrates, charges)
   balancer.py     matrix, null space, result classification
