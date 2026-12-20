@@ -298,14 +298,17 @@ Three small, deterministic extras, all only in messages:
 `./demo.sh` runs a guided terminal demo. If `demo.cast` is present it is an
 asciinema recording of that demo (`asciinema play demo.cast`).
 
-Animated GIF of the demo (plays in any browser, no account needed):
+Short animated demo of the current version (plays in any browser, no account needed):
 
 ![ChemBalance terminal demo](docs/demo.gif)
 
-* [docs/demo.gif](docs/demo.gif): animated GIF, about 75 seconds (playback sped up 1.5x)
-* [docs/demo.mp4](docs/demo.mp4): the same demo as an MP4 video
+* [docs/demo.gif](docs/demo.gif): animated GIF, about 26 seconds
+* [docs/demo.mp4](docs/demo.mp4): the same short demo as an MP4 video
 
-Note: `demo.cast`, `docs/demo.gif`, and `docs/demo.mp4` were recorded from an
-earlier version (commit `15e3c57`, 160 tests), before catalysts, reversible
-arrows, and oxidation-state pairing were added. The current suite has 240 tests
-and `./demo.sh` runs the current version live.
+The GIF and MP4 show six real runs: balancing `H2 + O2 -> H2O`, a formula with a
+Roman-numeral oxidation state (`Mn(IV)O2`), a redox equation whose coefficients are
+chosen by oxidation-state pairing, the `e-->` electron notation, a stoichiometry
+calculation with a limiting reagent and percent yield, and the rejection of
+`SO42-` with the suggestion to write `SO4^2-`. They were recorded from the current
+version. `demo.cast` is the older, longer recording of `./demo.sh` (commit
+`15e3c57`, 160 tests), and `./demo.sh` runs the current version live.
