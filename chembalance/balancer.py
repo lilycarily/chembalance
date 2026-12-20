@@ -31,6 +31,7 @@ import re
 from .elements import CHARGE, ELEMENTS
 from .equation import Equation, Term, parse_equation
 from .formula import Formula
+from .redox import Pair, describe_pairs, find_pairs
 from .errors import AmbiguousError, ChemBalanceError, UnbalanceableError
 from .linalg import nullspace, primitive_integer_vector
 from .lp import SimplexLimitError, maximize_margin
@@ -52,6 +53,8 @@ class BalanceResult:
     catalyst_sub: BalanceResult | None = None
     #: For catalyst equations: ``(name, coefficient)`` of each catalyst put back.
     catalysts: list[tuple[str, int]] = field(default_factory=list)
+    #: For equations resolved by oxidation-state pairing: the pairs used.
+    redox_pairs: list[Pair] | None = None
 
     @property
     def reactant_coefficients(self) -> list[int]:
@@ -178,6 +181,35 @@ def _try_catalysts(eq: Equation) -> BalanceResult | None:
     return result
 
 
+def _try_redox_pairs(
+    eq: Equation, frac_matrix: list[list[Fraction]], free: int
+) -> tuple[list[int], list[Pair]] | None:
+    """Resolve an ambiguous equation by pairing oxidation states, or return None.
+
+    See :mod:`chembalance.redox` for the conditions.  Only a unique, positive
+    solution that uses every species is accepted.
+    """
+    species = eq.species
+    pairs = find_pairs(species, len(eq.reactants))
+    if pairs is None:
+        return None
+    m = [list(row) for row in frac_matrix]
+    for p in pairs:
+        row = [Fraction(0)] * len(species)
+        row[p.left] += species[p.left].formula.counts[p.element]
+        row[p.right] -= species[p.right].formula.counts[p.element]
+        m.append(row)
+    basis = nullspace(m, len(species))
+    if len(basis) != 1:
+        return None
+    ints = primitive_integer_vector(basis[0])
+    if all(c < 0 for c in ints):
+        ints = [-c for c in ints]
+    if any(c <= 0 for c in ints):
+        return None
+    return ints, pairs
+
+
 def build_matrix(eq: Equation) -> tuple[list[str], list[list[int]]]:
     """Build the composition matrix and the row labels (elements, then charge)."""
     species = eq.species
@@ -285,6 +317,28 @@ def _solve(eq: Equation) -> BalanceResult:
         catalyst = _try_catalysts(eq)
         if catalyst is not None:
             return catalyst
+        redox = _try_redox_pairs(eq, frac_matrix, len(basis))
+        if redox is not None:
+            ints, pairs = redox
+            result = BalanceResult(
+                equation=eq,
+                coefficients=ints,
+                rows=rows,
+                matrix=matrix,
+                duplicates_merged=notes,
+            )
+            result.redox_pairs = pairs
+            result.notes.append(
+                "atom and charge balance alone allow "
+                f"{len(basis)} independent reactions; the coefficients were chosen by "
+                "oxidation-state pairing, assuming each species plays one role: "
+                + describe_pairs(pairs, eq.species)
+            )
+            _add_coefficient_notes(result, given, written, n_react_before)
+            _add_identity_note(result)
+            _add_banana_note(result)
+            _add_reversible_note(result)
+            return result
         raise _classify_multiple(basis, labels)
 
     ints = primitive_integer_vector(basis[0])
