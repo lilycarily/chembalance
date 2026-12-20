@@ -199,6 +199,20 @@ def _cased_as_elements(word: str) -> str | None:
     return best[0]
 
 
+def _element_parts(spelled: str) -> list[str]:
+    """Split a string of properly capitalised element symbols into symbols."""
+    parts: list[str] = []
+    i = 0
+    while i < len(spelled):
+        if spelled[i:i + 2] in ELEMENTS and len(spelled[i:i + 2]) == 2:
+            parts.append(spelled[i:i + 2])
+            i += 2
+        else:
+            parts.append(spelled[i])
+            i += 1
+    return parts
+
+
 def _lowercase_hint(text: str, start: int, end: int) -> str:
     """Hint for unexpected lowercase text; empty when nothing useful can be said."""
     word = text[start:end]
@@ -207,7 +221,15 @@ def _lowercase_hint(text: str, start: int, end: int) -> str:
         b -= 1
     token = text[b:end]
     if token.lower() in _FOOD_WORDS:
-        return f"; '{token}' looks like food, not a chemical formula"
+        hint = f"; '{token}' looks like food, not a chemical formula"
+        spelled = _cased_as_elements(token.lower())
+        if spelled is not None:
+            parts = _element_parts(spelled)
+            hint += (
+                f" (though {spelled} = {' + '.join(parts)} works as a formula,"
+                " if you insist)"
+            )
+        return hint
     suggestion = _cased_as_elements(word)
     if suggestion is None:
         return ""

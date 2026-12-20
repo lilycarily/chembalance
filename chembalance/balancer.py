@@ -218,6 +218,7 @@ def _solve(eq: Equation) -> BalanceResult:
     )
     _add_coefficient_notes(result, given, written, n_react_before)
     _add_identity_note(result)
+    _add_banana_note(result)
     return result
 
 
@@ -390,3 +391,9 @@ def _add_identity_note(result: BalanceResult) -> None:
         ):
             result.notes.append("nothing to balance here; that is just water being water")
 
+
+def _add_banana_note(result: BalanceResult) -> None:
+    """Easter egg: notice the species BaNaNa (Ba + Na + Na), spelled exactly so."""
+    eq = result.equation
+    if any(t.formula.text == "BaNaNa" for t in eq.reactants + eq.products):
+        result.notes.append("a banana, chemically speaking")
