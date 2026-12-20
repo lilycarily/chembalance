@@ -1,5 +1,6 @@
 """The cooperative deadline works even where SIGALRM does not exist (Windows)."""
 
+import time
 import unittest
 from unittest import mock
 
@@ -42,3 +43,22 @@ class CooperativeDeadlineTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CoarseMonotonicClockTests(unittest.TestCase):
+    """Windows time.monotonic() ticks only every 15.6 ms; the deadline must not depend on it."""
+
+    def test_expired_deadline_with_coarse_monotonic_clock(self) -> None:
+        real = time.monotonic
+        coarse = lambda: int(real() / 0.0156) * 0.0156  # noqa: E731
+        with (
+            mock.patch.object(budget, "_supported", return_value=False),
+            mock.patch.object(time, "monotonic", coarse),
+            mock.patch.object(budget, "DEFAULT_TIME_LIMIT", 1e-9),
+        ):
+            with self.assertRaises(TimeLimitError):
+                balance_equation("C3H8 + O2 -> CO2 + H2O")
+            with self.assertRaises(TimeLimitError):
+                compute("N2 + H2 -> NH3", {"N2": "28g"})
+            with self.assertRaises(TimeLimitError):
+                balance_equation("I3- + H+ -> HN3")

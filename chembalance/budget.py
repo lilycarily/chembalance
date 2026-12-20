@@ -21,7 +21,7 @@ from .errors import ChemBalanceError
 #: Seconds allowed for one balance or stoichiometry request.
 DEFAULT_TIME_LIMIT = 10.0
 
-#: ``time.monotonic()`` value at which the current request must stop, or None.
+#: ``time.perf_counter()`` value at which the current request must stop, or None.
 _deadline: float | None = None
 #: Number of cooperative checks since the deadline was set (keeps checks cheap).
 _counter = 0
@@ -57,7 +57,7 @@ def check_deadline() -> None:
     _counter += 1
     if _counter % CHECK_EVERY != 1:
         return
-    if time.monotonic() > deadline:
+    if time.perf_counter() > deadline:
         raise TimeLimitError(
             f"computation took longer than {_limit_seconds:g} seconds and was stopped"
         )
@@ -76,7 +76,7 @@ def time_limit(seconds: float | None = None) -> Iterator[None]:
         yield
         return
     previous_state = (_deadline, _counter, _limit_seconds)
-    _deadline = time.monotonic() + seconds
+    _deadline = time.perf_counter() + seconds
     _counter = 0
     _limit_seconds = seconds
     use_alarm = _supported()
