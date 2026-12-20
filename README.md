@@ -119,7 +119,7 @@ One command runs the whole suite from a clean checkout:
 python -m unittest discover -s tests -v
 ```
 
-The suite contains 250 tests.
+The suite contains 256 tests.
 
 The suite has unit tests for the formula and equation parsers, a table of 38
 textbook reactions (including redox, ionic and hydrate reactions) compared with
@@ -160,6 +160,7 @@ or H), whereas ChemBalance gives `Mn^2+ + H2O2 + 2OH^- -> MnO2 + 2H2O`
 * Oxidation-state pairing: some redox equations are still ambiguous after the catalyst check, because the species also allow a second independent reaction (for example `MnO4^- + H2O2 + H^+ -> Mn^2+ + H2O + O2`, where hydrogen peroxide can also just decompose). Textbook answers assume each species plays one role. For these equations only, ChemBalance pairs the oxidation states that change (for example Mn in `MnO4^-` from +7 to +2, and O in `H2O2` from -1 to 0) and requires that the atoms of the element in each left species of a pair end up in its right partner. If the oxidation states are clear-cut, every changed state belongs to one species, the pairs include both an oxidation and a reduction, and the extra conditions leave exactly one positive solution using every species, that solution is returned with a `note:` line explaining the pairing, and `--steps` shows the added conditions. Otherwise the original Ambiguous message is kept unchanged. For molecular formulas where a metal and the centre of an oxyanion are both unknown (for example `MnSO4` or `Cr2(SO4)3`), the oxyanion is treated as a unit (SO4, NO3, PO4 or CO3, only when the oxygen count fits whole groups and the formula is not a hydrate) and the metal is found from charge balance; if that is not clear-cut the equation stays Ambiguous. Equations that were already balanced uniquely are never affected.
 * Optional leading coefficients, which are ignored and recomputed: `2H2 + O2 -> 2H2O`.
 * Optional state symbols at the end of a species: `(s)`, `(l)`, `(g)`, `(aq)`.
+* Oxidation states written with Roman numerals, such as `Fe(III)`: `(III)` is also a group of three iodine atoms, so the equation is first read with the atoms as written. Only if that reading fails is a parenthesised numeral I to IX directly after an element symbol, and not followed by a subscript, read as an oxidation-state annotation and ignored for counting, with a `note:` line. A subscript after the parentheses keeps the atom reading (`Pb(I)2` is lead iodide), and an atom reading that balances is always kept (`Fe(I) -> Fe + I`, `V(V) -> 2V`). Where the oxidation state of the element can be worked out from the rest of the formula and the charge, it must agree with the numeral; otherwise the input is rejected with a positioned error (`Fe(III)Cl2`). Charges are not inferred from numerals, so `Fe(III) + e- -> Fe(II)` still cannot balance unless the charges are written (`Fe(III)^3+ + e- -> Fe(II)^2+`).
 * Electron glued to a long arrow: `e-->` is read as the electron `e-` followed by the arrow `-->`, because the first dash of `-->` is also the minus of `e-`. This applies only when `e` is a standalone electron symbol, so `Xe-->Xe` is still xenon. `e->` (short arrow) is still an error, and error positions are unchanged.
 
 ## Design decisions
@@ -240,7 +241,6 @@ or H), whereas ChemBalance gives `Mn^2+ + H2O2 + 2OH^- -> MnO2 + 2H2O`
 
 * The arrows `<-` and `⇔`.
 * Structural abbreviations other than bracket groups, such as `EtOH` or `Ph`.
-* Oxidation states written with Roman numerals, such as `Fe(III)`.
 * Isotope notation such as `^14C` or `[14C]`.
 * Fractional or decimal subscripts.
 * Half-reactions that are not balanced for charge by electrons written as `e-`.

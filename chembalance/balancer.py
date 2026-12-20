@@ -31,7 +31,8 @@ import re
 
 from .elements import CHARGE, ELEMENTS
 from .equation import Equation, Term, parse_equation
-from .formula import Formula
+from .formula import Formula, parse_formula
+from .roman import determinable_state, find_annotations, strip_annotations
 from .redox import Pair, describe_pairs, find_pairs
 from .errors import AmbiguousError, ChemBalanceError, UnbalanceableError
 from .linalg import nullspace, primitive_integer_vector
@@ -284,7 +285,98 @@ def balance_equation(text: str) -> BalanceResult:
     input is empty, malformed, too large, ambiguous or unbalanceable.
     """
     with time_limit():
-        return _balance_with_alternatives(text)
+        try:
+            return _balance_with_alternatives(text)
+        except ChemBalanceError as first_error:
+            result = _try_roman_annotations(text, first_error)
+            if result is None:
+                raise
+            return result
+
+
+def _try_roman_annotations(text: str, first_error: ChemBalanceError) -> BalanceResult | None:
+    """Retry a failed equation reading ``(III)``-style groups as oxidation states.
+
+    See :mod:`chembalance.roman`.  Returns None to keep the original error.
+    """
+    from .errors import ParseError
+
+    try:
+        eq = parse_equation(text)
+    except ChemBalanceError:
+        eq = None
+    replacements: dict[str, str] = {}
+    checks: list[tuple[str, str, int, int]] = []
+    if eq is not None:
+        candidates = [(t.formula.text, t.position) for t in eq.species]
+    else:
+        candidates = [(m.group(0), m.start()) for m in re.finditer(r"[^\s+=]+", text)]
+    for species_text, position in candidates:
+        spots = find_annotations(species_text)
+        if not spots:
+            continue
+        stripped = strip_annotations(species_text, spots)
+        replacements[species_text] = stripped
+        for start, _, element, value in spots:
+            checks.append((stripped, element, value, position + start))
+    if not replacements:
+        return None
+    for stripped, element, value, position in checks:
+        try:
+            formula = parse_formula(stripped)
+        except ChemBalanceError:
+            return None
+        state = determinable_state(formula, element)
+        if state is not None and state != value:
+            shown = str(state.numerator) if state.denominator == 1 else f"{state.numerator}/{state.denominator}"
+            raise ParseError(
+                f"the oxidation state ({_roman(value)}) written for {element} does not match "
+                f"{stripped}, where {element} is {_signed(shown)}; if the parentheses are "
+                "a group of atoms rather than an oxidation state, rewrite it without parentheses",
+                position,
+            )
+    new_text = text
+    for species_text, stripped in sorted(replacements.items(), key=lambda kv: -len(kv[0])):
+        new_text = new_text.replace(species_text, stripped)
+    try:
+        result = _balance_with_alternatives(new_text)
+    except ChemBalanceError:
+        return None
+    result.equation.text = text
+    try:
+        written = [t.formula.text for t in parse_equation(text).species]
+    except ChemBalanceError:
+        # The original text did not parse (e.g. 'Fe(IX)': X is not an element);
+        # tokenise it the same way the candidate search did.
+        pieces = re.split(r"(->|-->|=>|<=|<=>|<->|<-->|=|→|⟶|⇒|⇌|⇄|\+)", text)
+        written = []
+        for piece in pieces:
+            piece = piece.strip()
+            if not piece or piece in {"->", "-->", "=>", "<=", "<=>", "<->", "<-->", "=", "→", "⟶", "⇒", "⇌", "⇄", "+"}:
+                continue
+            written.append(piece.lstrip("0123456789").strip())
+    solved = result.equation.species
+    if len(written) == len(solved):
+        for term, original in zip(solved, written, strict=True):
+            if original in replacements:
+                term.formula.text = original
+    described = ", ".join(
+        f"{el}({_roman(v)})" for _, el, v, _ in checks
+    )
+    result.notes.append(
+        f"Roman numerals in parentheses read as oxidation states and ignored for counting: {described}"
+    )
+    return result
+
+
+def _roman(value: int) -> str:
+    from .roman import ROMAN
+
+    return next(k for k, v in ROMAN.items() if v == value)
+
+
+def _signed(shown: str) -> str:
+    return shown if shown.startswith("-") else "+" + shown
 
 
 def _balance_equation(text: str) -> BalanceResult:
