@@ -222,6 +222,12 @@ def compute(
         limiting=limiting,
         extent=extent,
     )
+    from .equation import REVERSIBLE_ARROWS
+
+    if eq.arrow in REVERSIBLE_ARROWS:
+        result.notes.append(
+            "reversible reaction: the theoretical yield assumes the reaction goes to completion"
+        )
     unspecified = [info.formula for info in infos if info.given is None]
     if unspecified:
         result.notes.append("assumed in excess: " + ", ".join(unspecified))

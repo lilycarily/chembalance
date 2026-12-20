@@ -91,6 +91,86 @@ def _merge_duplicates(terms: list[Term]) -> tuple[list[Term], list[str]]:
     return merged, notes
 
 
+def _try_catalysts(eq: Equation) -> BalanceResult | None:
+    """Balance an ambiguous equation by setting aside species unchanged on both sides.
+
+    Only called when the equation is not uniquely balanceable.  Species that
+    appear on both sides (same formula and charge) are removed, the rest is
+    balanced, and if that rest has a unique solution the removed species are
+    put back with coefficient 1 on both sides (or the user's coefficient if it
+    is written and equal on both sides).  Returns None if this does not give a
+    unique answer, so the caller keeps the original Ambiguous error.
+    """
+    left_keys = {t.formula.key for t in eq.reactants}
+    right_keys = {t.formula.key for t in eq.products}
+    shared = left_keys & right_keys
+    if not shared:
+        return None
+    removed_left = [t for t in eq.reactants if t.formula.key in shared]
+    removed_right = [t for t in eq.products if t.formula.key in shared]
+    rest_left = [t for t in eq.reactants if t.formula.key not in shared]
+    rest_right = [t for t in eq.products if t.formula.key not in shared]
+    if not rest_left or not rest_right:
+        return None
+
+    coefficients: dict[object, int] = {}
+    for key in shared:
+        given_l = {t.given_coefficient for t in removed_left if t.formula.key == key}
+        given_r = {t.given_coefficient for t in removed_right if t.formula.key == key}
+        if given_l == {None} and given_r == {None}:
+            coefficients[key] = 1
+        elif None in given_l or None in given_r or len(given_l) != 1 or given_l != given_r:
+            return None
+        else:
+            coefficients[key] = next(iter(given_l))  # type: ignore[arg-type]
+
+    reduced = Equation(
+        text=eq.text, arrow=eq.arrow,
+        reactants=copy.deepcopy(rest_left), products=copy.deepcopy(rest_right),
+    )
+    try:
+        sub = _solve(reduced)
+    except ChemBalanceError:
+        return None
+    if any("catalyst" in n for n in sub.notes):
+        return None
+
+    # Rebuild the full species lists in the original order.
+    left_coeff = {id(t): c for t, c in zip(reduced.reactants, sub.reactant_coefficients, strict=True)}
+    right_coeff = {id(t): c for t, c in zip(reduced.products, sub.product_coefficients, strict=True)}
+    # deepcopy broke identity; map by position instead.
+    rest_left_iter = iter(sub.reactant_coefficients)
+    rest_right_iter = iter(sub.product_coefficients)
+    new_left: list[int] = []
+    for t in eq.reactants:
+        new_left.append(coefficients[t.formula.key] if t.formula.key in shared else next(rest_left_iter))
+    new_right: list[int] = []
+    for t in eq.products:
+        new_right.append(coefficients[t.formula.key] if t.formula.key in shared else next(rest_right_iter))
+
+    rows, matrix = build_matrix(eq)
+    result = BalanceResult(
+        equation=eq,
+        coefficients=new_left + new_right,
+        rows=rows,
+        matrix=matrix,
+        duplicates_merged=list(sub.duplicates_merged),
+        notes=[n for n in sub.notes if not n.startswith("reversible reaction")],
+    )
+    names: list[str] = []
+    for t in removed_left:
+        if t.formula.text not in names:
+            names.append(t.formula.text)
+    for name in names:
+        result.notes.append(
+            f"{name} appears on both sides unchanged (acting as a catalyst)"
+        )
+    _add_identity_note(result)
+    _add_banana_note(result)
+    _add_reversible_note(result)
+    return result
+
+
 def build_matrix(eq: Equation) -> tuple[list[str], list[list[int]]]:
     """Build the composition matrix and the row labels (elements, then charge)."""
     species = eq.species
@@ -195,6 +275,9 @@ def _solve(eq: Equation) -> BalanceResult:
             + (" and charge" if CHARGE in rows else "")
         )
     if len(basis) > 1:
+        catalyst = _try_catalysts(eq)
+        if catalyst is not None:
+            return catalyst
         raise _classify_multiple(basis, labels)
 
     ints = primitive_integer_vector(basis[0])
@@ -219,6 +302,7 @@ def _solve(eq: Equation) -> BalanceResult:
     _add_coefficient_notes(result, given, written, n_react_before)
     _add_identity_note(result)
     _add_banana_note(result)
+    _add_reversible_note(result)
     return result
 
 
@@ -397,3 +481,13 @@ def _add_banana_note(result: BalanceResult) -> None:
     eq = result.equation
     if any(t.formula.text == "BaNaNa" for t in eq.reactants + eq.products):
         result.notes.append("a banana, chemically speaking")
+
+
+def _add_reversible_note(result: BalanceResult) -> None:
+    """Note when the equation uses a reversible (equilibrium) arrow."""
+    from .equation import REVERSIBLE_ARROWS
+
+    if result.equation.arrow in REVERSIBLE_ARROWS:
+        result.notes.append(
+            "reversible reaction; at equilibrium both directions keep running at equal rates"
+        )
