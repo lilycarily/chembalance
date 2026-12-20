@@ -7,6 +7,9 @@ printing never raises UnicodeEncodeError:
 
 * chemical symbols get readable ASCII forms: H2O for H₂O, "->" for →,
   "." for ·, "-" for ⁻;
+* a superscript charge is written in the caret form the parser accepts, so
+  Cr2O7²⁻ becomes Cr2O7^2- (not Cr2O72-, which would be ambiguous) and the
+  output can be pasted back as input;
 * any other character the encoding cannot represent is replaced by its ASCII
   compatibility decomposition, or by "?".
 
@@ -43,6 +46,9 @@ for _i, _c in enumerate("₀₁₂₃₄₅₆₇₈₉"):
     _READABLE[_c] = str(_i)
 for _i, _c in enumerate("⁰¹²³⁴⁵⁶⁷⁸⁹"):
     _READABLE[_c] = str(_i)
+
+#: Unicode superscript characters (charge digits and signs).
+_SUPERSCRIPT = frozenset("⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻")
 
 _READABLE.update({"→": "->", "⟶": "-->", "⇒": "=>", "⇌": "<=>", "⇔": "<=>"})
 
@@ -86,13 +92,33 @@ def transliterate(text: str, encoding: str) -> str:
     for line in lines:
         pieces: list[str] = []
         index_map = [0]
-        for ch in line:
+        i = 0
+        while i < len(line):
+            ch = line[i]
+            if ch in _SUPERSCRIPT:
+                # A superscript charge run becomes the caret form the parser
+                # accepts (Cr2O7²⁻ -> Cr2O7^2-), so the ASCII output can be
+                # pasted back as input.  Subscripts stay plain digits.
+                j = i
+                run = ""
+                while j < len(line) and line[j] in _SUPERSCRIPT:
+                    run += _READABLE[line[j]]
+                    j += 1
+                pieces.append("^" + run)
+                pos = index_map[-1]
+                index_map.append(pos + 1)  # first superscript char -> after the '^'
+                for k in range(1, len(run)):
+                    index_map.append(pos + 1 + k)
+                index_map.append(pos + 1 + len(run))
+                i = j
+                continue
             if ord(ch) < 128:
                 rep = ch
             else:
                 rep = _replace(ch, encoding)
             pieces.append(rep)
             index_map.append(index_map[-1] + len(rep))
+            i += 1
         new_lines.append("".join(pieces))
         maps.append(index_map)
     for i in range(1, len(lines)):
