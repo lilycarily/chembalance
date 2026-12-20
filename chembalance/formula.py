@@ -175,6 +175,10 @@ def _split_charge(text: str, offset: int) -> tuple[str, int]:
 _FOOD_WORDS = frozenset({
     "banana", "bananas", "apple", "apples", "pie", "orange", "grape", "lemon",
     "pear", "bread", "cake", "pizza", "coffee", "tea", "milk", "cheese",
+    "bacon", "tacos", "nachos", "scones", "chips", "soup", "wine", "beer",
+    "honey", "candy", "sushi", "nuts", "broccoli", "cookies", "popcorn",
+    "onion", "kiwi", "pasta", "pancakes", "corn", "rice", "beef", "potato",
+    "tomato", "cocoa",
 })
 
 

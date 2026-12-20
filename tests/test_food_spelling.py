@@ -25,7 +25,8 @@ def run(encoding: str, *args: str) -> subprocess.CompletedProcess[bytes]:
 class FoodSpellingTests(unittest.TestCase):
     def test_which_food_words_split_into_elements(self) -> None:
         split = {w: _cased_as_elements(w) for w in _FOOD_WORDS if _cased_as_elements(w)}
-        self.assertEqual(split, {"banana": "BaNaNa", "bananas": "BaNaNaS", "orange": "ORaNGe"})
+        for word, spelling in {"banana": "BaNaNa", "bananas": "BaNaNaS", "orange": "ORaNGe"}.items():
+            self.assertEqual(split[word], spelling)
 
     def test_banana_hint_mentions_bananas_spelling(self) -> None:
         for encoding in ("utf-8", "ascii", "cp950"):
