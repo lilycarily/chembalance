@@ -32,7 +32,9 @@ from .limits import (
     MAX_SPECIES_PER_SIDE,
 )
 
-ARROWS = ("-->", "->", "=>", "→", "⟶", "⇒", "=")
+ARROWS = ("<-->", "<->", "<=>", "⇌", "⇄", "-->", "->", "=>", "→", "⟶", "⇒", "=")
+#: Reversible (equilibrium) arrows, accepted and kept as written.
+REVERSIBLE_ARROWS = frozenset({"<-->", "<->", "<=>", "⇌", "⇄"})
 _DIGITS = frozenset("0123456789")
 _DASHES = "−–"
 
@@ -78,6 +80,18 @@ def _normalise_fullwidth(text: str) -> str:
 def _normalise_arrows(text: str) -> str:
     """Turn Unicode minus signs into '-' so that '−>' is read as an arrow."""
     return "".join("-" if c in _DASHES else c for c in text)
+
+
+def _find_unsupported(text: str, bad: str) -> int:
+    """Position of unsupported arrow *bad*, ignoring occurrences inside '<->' or '<-->'."""
+    start = 0
+    while True:
+        at = text.find(bad, start)
+        if at == -1 or bad != "<-":
+            return at
+        if not (text.startswith("<->", at) or text.startswith("<-->", at)):
+            return at
+        start = at + 1
 
 
 def find_arrows(text: str) -> list[tuple[int, str]]:
@@ -219,8 +233,8 @@ def parse_equation(text: str) -> Equation:
             0,
         )
     norm = _normalise_arrows(_normalise_fullwidth(text))
-    for bad in ("<->", "<=>", "⇌", "⇔", "<-"):
-        at = norm.find(bad)
+    for bad in ("⇔", "<-"):
+        at = _find_unsupported(norm, bad)
         if at != -1:
             raise ParseError(
                 f"equilibrium arrow '{bad}' is not supported; use '->', '=' or '→'", at
