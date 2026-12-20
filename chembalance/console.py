@@ -27,6 +27,8 @@ import sys
 import unicodedata
 from typing import Any, TextIO
 
+from .width import display_width, index_at_column
+
 _READABLE: dict[str, str] = {
     "→": ">",
     "⟶": ">",
@@ -82,6 +84,15 @@ def _replace(ch: str, encoding: str) -> str:
     return kept or "?"
 
 
+def _caret_index(src: str, col: int) -> int:
+    """Character index the caret refers to, given its padding *col*.
+
+    The padding is a display column count (errors.py).  Every echoed line is
+    indented by two spaces, so a padding below 2 cannot occur for real carets.
+    """
+    return index_at_column(src, col)
+
+
 def transliterate(text: str, encoding: str) -> str:
     """Return *text* rewritten so that it can be encoded with *encoding*."""
     if all(ord(c) < 128 for c in text):
@@ -125,11 +136,17 @@ def transliterate(text: str, encoding: str) -> str:
         line = lines[i]
         if line.strip() == "^":
             col = line.index("^")
+            src = lines[i - 1]
+            # Before this pass the caret padding counts character positions;
+            # after errors.py switched to display columns it may already be a
+            # display column.  Recover the character index in the original line.
+            idx = _caret_index(src, col)
             prev = maps[i - 1]
-            if col < len(prev):
-                new_col = prev[col]
+            if idx < len(prev):
+                cut = prev[idx]
             else:
-                new_col = prev[-1] + (col - len(prev) + 1)
+                cut = prev[-1] + (idx - len(prev) + 1)
+            new_col = display_width(new_lines[i - 1][:cut])
             new_lines[i] = " " * new_col + "^" + line[col + 1:]
     return "\n".join(new_lines)
 

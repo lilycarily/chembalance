@@ -7,6 +7,8 @@ character position in the input where the problem was found.
 
 from __future__ import annotations
 
+from .width import display_width
+
 
 class ChemBalanceError(Exception):
     """Base class for all errors caused by bad or unbalanceable input."""
@@ -26,7 +28,7 @@ class ChemBalanceError(Exception):
         if text is not None and self.position is not None and 0 <= self.position <= len(text):
             shown = text if len(text) <= 120 else text[:117] + "..."
             if self.position < len(shown) or len(text) <= 120:
-                out += f"\n  {shown}\n  {' ' * self.position}^"
+                out += f"\n  {shown}\n  {' ' * display_width(shown[:self.position])}^"
         return out
 
 
