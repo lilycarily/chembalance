@@ -197,6 +197,11 @@ def compute(
             limiting.append(info.formula)
         if info.moles_available is not None:
             left = info.moles_available - extent * info.coefficient
+            # Decimal rounding can leave a tiny residue (e.g. 1E-28 mol) for the
+            # limiting reagent; treat anything negligible compared with the
+            # available amount, and any negative residue, as fully consumed.
+            if info.limiting or left < 0 or abs(left) <= info.moles_available * Decimal("1e-12"):
+                left = Decimal(0)
             info.leftover_moles = left
             info.leftover_grams = left * molar_mass(
                 parse_formula(info.formula).counts
