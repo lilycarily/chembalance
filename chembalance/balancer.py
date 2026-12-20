@@ -143,8 +143,6 @@ def _try_catalysts(eq: Equation) -> BalanceResult | None:
         return None
 
     # Rebuild the full species lists in the original order.
-    left_coeff = {id(t): c for t, c in zip(reduced.reactants, sub.reactant_coefficients, strict=True)}
-    right_coeff = {id(t): c for t, c in zip(reduced.products, sub.product_coefficients, strict=True)}
     # deepcopy broke identity; map by position instead.
     rest_left_iter = iter(sub.reactant_coefficients)
     rest_right_iter = iter(sub.product_coefficients)
