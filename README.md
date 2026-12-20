@@ -119,7 +119,7 @@ One command runs the whole suite from a clean checkout:
 python -m unittest discover -s tests -v
 ```
 
-The suite contains 185 tests.
+The suite contains 192 tests.
 
 The suite has unit tests for the formula and equation parsers, a table of 38
 textbook reactions (including redox, ionic and hydrate reactions) compared with
@@ -271,7 +271,8 @@ docs/             demo GIF and MP4
 Two small, deterministic extras, both only in messages:
 
 * H2O -> H2O (water on both sides) adds the note "nothing to balance here; that is just water being water".
-* A food word typed where a formula belongs, such as Banana + Apple -> Pie, gets the hint "looks like food, not a chemical formula" instead of a spelling suggestion. It is still a Malformed input error with exit code 1.
+* A food word typed where a formula belongs, such as Banana + Apple -> Pie, gets the hint "looks like food, not a chemical formula" instead of a spelling suggestion. If the food word can itself be spelled with element symbols (Banana = BaNaNa = Ba + Na + Na), the hint adds that spelling. It is still a Malformed input error with exit code 1.
+* An equation that contains the species BaNaNa, written exactly like that, adds the note "a banana, chemically speaking".
 
 ## Demo
 
