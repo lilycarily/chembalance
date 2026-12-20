@@ -119,7 +119,7 @@ One command runs the whole suite from a clean checkout:
 python -m unittest discover -s tests -v
 ```
 
-The suite contains 234 tests.
+The suite contains 235 tests.
 
 The suite has unit tests for the formula and equation parsers, a table of 38
 textbook reactions (including redox, ionic and hydrate reactions) compared with
@@ -237,6 +237,8 @@ result or raises a `ChemBalanceError`.
 * Volumes for anything other than liquid water; solution concentrations (molarity).
 * Predicting products: the species must be given on both sides.
 * Polyatomic charges written as digits then sign without `^` (`SO42-`): rejected as ambiguous rather than interpreted.
+
+* Caught a misprint in a textbook answer key: the Chang & Overby, *Chemistry* 15e answer for 18.2(a) is printed as `Mn^2+ + H2O2 + 2OH^- -> MnO2 + H2O`, which does not conserve O or H. ChemBalance gives `Mn^2+ + H2O2 + 2OH^- -> MnO2 + 2H2O` (1, 1, 2 -> 1, 2), which is correct.
 
 ## How AI tools were used
 
