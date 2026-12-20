@@ -119,7 +119,7 @@ One command runs the whole suite from a clean checkout:
 python -m unittest discover -s tests -v
 ```
 
-The suite contains 222 tests.
+The suite contains 225 tests.
 
 The suite has unit tests for the formula and equation parsers, a table of 38
 textbook reactions (including redox, ionic and hydrate reactions) compared with

@@ -31,6 +31,90 @@ def _linear_combination(coeffs: list[int], variables: list[str]) -> str:
     return "".join(parts) if parts else "0"
 
 
+def _join_names(names: list[str]) -> str:
+    if len(names) <= 1:
+        return "".join(names)
+    return ", ".join(names[:-1]) + " and " + names[-1]
+
+
+def _catalyst_steps(result: BalanceResult, lines: list[str], free: list[str]) -> None:
+    """Steps 5-7 for an equation balanced by setting catalysts aside."""
+    sub = result.catalyst_sub
+    assert sub is not None
+    eq = result.equation
+    species = eq.species
+    n_react = len(eq.reactants)
+    names = [name for name, _ in result.catalysts]
+    plural = len(names) > 1
+
+    lines.append("")
+    lines.append("5. Null space")
+    lines.append(
+        f"   The full system has {len(free)} free variables ({', '.join(free)}), so the "
+        "coefficients are not unique."
+    )
+    lines.append(
+        f"   {_join_names(names)} {'appear' if plural else 'appears'} identically on both sides "
+        f"and {'were' if plural else 'was'} set aside as "
+        f"{'catalysts' if plural else 'a catalyst'}."
+    )
+    sub_species = sub.equation.species
+    _, sub_pivots = rref([[Fraction(v) for v in row] for row in sub.matrix])
+    sub_free = [c for c in range(len(sub_species)) if c not in sub_pivots]
+    lines.append(
+        f"   The remaining system, {_side(sub.equation.reactants)} {sub.equation.arrow} "
+        f"{_side(sub.equation.products)}, has exactly one free variable, so all its solutions "
+        "are multiples of one vector."
+    )
+    solution = [Fraction(c) for c in sub.coefficients]
+    free_col = sub_free[0]
+    scale = solution[free_col]
+    vec = ", ".join(_fmt_fraction(c / scale) for c in solution)
+    sub_vars = [_var(i) for i in range(len(sub_species))]
+    lines.append(
+        "   Species in the remaining system, in order: "
+        + ", ".join(f"{v} = {t.formula.text}" for v, t in zip(sub_vars, sub_species, strict=True))
+    )
+    lines.append(f"   Setting {sub_vars[free_col]} = 1 gives x = ({vec})")
+
+    lines.append("")
+    lines.append("6. Smallest positive integers")
+    lines.append(
+        "   Multiply by the least common multiple of the denominators and divide by the "
+        "greatest common divisor:"
+    )
+    lines.append(
+        "   " + ", ".join(f"{v} = {c}" for v, c in zip(sub_vars, sub.coefficients, strict=True))
+    )
+    for name, coeff in result.catalysts:
+        how = "coefficient 1" if coeff == 1 else f"the written coefficient {coeff}"
+        lines.append(f"   The catalyst {name} is put back on both sides with {how}.")
+    lines.append(
+        "   For the full equation: "
+        + ", ".join(f"{v} = {c}" for v, c in zip([_var(i) for i in range(len(species))], result.coefficients, strict=True))
+    )
+    lines.append("")
+    lines.append(f"7. Balanced equation: {result.balanced}")
+    lines.append("")
+    lines.append("Check (atoms and charge on each side)")
+    for row_name, row in zip(result.rows, result.matrix, strict=True):
+        left_total = sum(row[j] * result.coefficients[j] for j in range(n_react))
+        right_total = -sum(row[j] * result.coefficients[j] for j in range(n_react, len(species)))
+        lines.append(f"   {row_name:<7} left {left_total:>4}   right {right_total:>4}")
+    if result.notes:
+        lines.append("")
+        lines.append("Notes")
+        for note in result.notes:
+            lines.append(f"   {note}")
+
+
+def _side(terms: list) -> str:  # type: ignore[type-arg]
+    return " + ".join(
+        (str(t.given_coefficient) if t.given_coefficient not in (None, 1) else "") + t.formula.text
+        for t in terms
+    )
+
+
 def explain(result: BalanceResult) -> str:
     """Return a multi-line explanation of how *result* was derived."""
     eq = result.equation
@@ -89,6 +173,9 @@ def explain(result: BalanceResult) -> str:
         f"free variables: {', '.join(free)}"
     )
 
+    if result.catalyst_sub is not None:
+        _catalyst_steps(result, lines, free)
+        return "\n".join(lines)
     lines.append("")
     lines.append("5. Null space")
     lines.append(

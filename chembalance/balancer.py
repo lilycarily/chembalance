@@ -48,6 +48,10 @@ class BalanceResult:
     notes: list[str] = field(default_factory=list)
     given_coefficients_replaced: bool = False
     original_balanced: bool | None = None
+    #: For catalyst equations: the result for the remaining system without the catalysts.
+    catalyst_sub: BalanceResult | None = None
+    #: For catalyst equations: ``(name, coefficient)`` of each catalyst put back.
+    catalysts: list[tuple[str, int]] = field(default_factory=list)
 
     @property
     def reactant_coefficients(self) -> list[int]:
@@ -161,6 +165,9 @@ def _try_catalysts(eq: Equation) -> BalanceResult | None:
     for t in removed_left:
         if t.formula.text not in names:
             names.append(t.formula.text)
+    result.catalyst_sub = sub
+    result.catalysts = [(name, coefficients[next(
+        t.formula.key for t in removed_left if t.formula.text == name)]) for name in names]
     for name in names:
         result.notes.append(
             f"{name} appears on both sides unchanged (acting as a catalyst)"
