@@ -205,7 +205,7 @@ class NoteTests(unittest.TestCase):
         p = run("balance", "H2 + O2 -> H2O")
         self.assertNotIn("same species", p.stdout)
 
-    def test_electron_before_long_arrow_hint(self) -> None:
+    def test_electron_before_long_arrow_is_read_as_electron(self) -> None:
         p = run("balance", "Cu2+ + 2e-->Cu")
-        self.assertEqual(p.returncode, 1)
-        self.assertIn("put a space between", p.stderr)
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertEqual(p.stdout.strip(), "Cu2+ + 2e- --> Cu")

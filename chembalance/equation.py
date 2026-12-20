@@ -83,6 +83,18 @@ def _normalise_arrows(text: str) -> str:
     return "".join("-" if c in _DASHES else c for c in text)
 
 
+def _electron_shares_arrow_dash(text: str, at: int, arrow: str) -> bool:
+    """True for ``e-->`` where the ``e`` is a standalone electron symbol.
+
+    The ``-->`` arrow otherwise swallows the minus of ``e-``.  The ``e`` must
+    not be the end of an element symbol (``Xe-->`` stays xenon), and the arrow
+    must be exactly ``-->``.
+    """
+    if arrow != "-->" or at == 0 or text[at - 1] != "e":
+        return False
+    return at < 2 or not text[at - 2].isalpha()
+
+
 def _find_unsupported(text: str, bad: str) -> int:
     """Position of unsupported arrow *bad*, ignoring occurrences inside '<->' or '<-->'."""
     start = 0
@@ -256,6 +268,10 @@ def parse_equation(text: str) -> Equation:
         )
     at, arrow = arrows[0]
     left, right = norm[:at], norm[at + len(arrow):]
+    shared = _electron_shares_arrow_dash(norm, at, arrow)
+    if shared:
+        # 'e-->': the first dash of '-->' is also the minus of the electron 'e-'.
+        left += "-"
     if left.strip() == "":
         raise EmptyInputError("no reactants on the left of the arrow", 0)
     if right.strip() == "":

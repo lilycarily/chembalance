@@ -119,7 +119,7 @@ One command runs the whole suite from a clean checkout:
 python -m unittest discover -s tests -v
 ```
 
-The suite contains 245 tests.
+The suite contains 250 tests.
 
 The suite has unit tests for the formula and equation parsers, a table of 38
 textbook reactions (including redox, ionic and hydrate reactions) compared with
@@ -160,6 +160,7 @@ or H), whereas ChemBalance gives `Mn^2+ + H2O2 + 2OH^- -> MnO2 + 2H2O`
 * Oxidation-state pairing: some redox equations are still ambiguous after the catalyst check, because the species also allow a second independent reaction (for example `MnO4^- + H2O2 + H^+ -> Mn^2+ + H2O + O2`, where hydrogen peroxide can also just decompose). Textbook answers assume each species plays one role. For these equations only, ChemBalance pairs the oxidation states that change (for example Mn in `MnO4^-` from +7 to +2, and O in `H2O2` from -1 to 0) and requires that the atoms of the element in each left species of a pair end up in its right partner. If the oxidation states are clear-cut, every changed state belongs to one species, the pairs include both an oxidation and a reduction, and the extra conditions leave exactly one positive solution using every species, that solution is returned with a `note:` line explaining the pairing, and `--steps` shows the added conditions. Otherwise the original Ambiguous message is kept unchanged. For molecular formulas where a metal and the centre of an oxyanion are both unknown (for example `MnSO4` or `Cr2(SO4)3`), the oxyanion is treated as a unit (SO4, NO3, PO4 or CO3, only when the oxygen count fits whole groups and the formula is not a hydrate) and the metal is found from charge balance; if that is not clear-cut the equation stays Ambiguous. Equations that were already balanced uniquely are never affected.
 * Optional leading coefficients, which are ignored and recomputed: `2H2 + O2 -> 2H2O`.
 * Optional state symbols at the end of a species: `(s)`, `(l)`, `(g)`, `(aq)`.
+* Electron glued to a long arrow: `e-->` is read as the electron `e-` followed by the arrow `-->`, because the first dash of `-->` is also the minus of `e-`. This applies only when `e` is a standalone electron symbol, so `Xe-->Xe` is still xenon. `e->` (short arrow) is still an error, and error positions are unchanged.
 
 ## Design decisions
 
@@ -232,7 +233,7 @@ or H), whereas ChemBalance gives `Mn^2+ + H2O2 + 2OH^- -> MnO2 + 2H2O`
 | Notation | nested brackets, square brackets, hydrates with the separator characters above and `.` before a digit, all charge styles listed above, Unicode arrows and minus signs, state symbols, leading coefficients |
 | Charge reading | `I2 + I- -> I3-`, `N3- + H+ -> HN3`, `Hg22+ + Cl- -> Hg2Cl2` succeed through the alternative reading, with a note; `Fe3+ + e- -> Fe2+` keeps the default reading |
 | Performance | the reviewer's 172-character, high-nullity equation returns an "ambiguous" error in well under 1 second; a 10 second time limit guards every run on every platform |
-| Notes | replaced user coefficients (`3H2 + O2 -> H2O`), identical sides (`H2O -> H2O`), `e-->` hint to put a space between `e-` and `-->` |
+| Notes | replaced user coefficients (`3H2 + O2 -> H2O`), identical sides (`H2O -> H2O`), `e-->` read as `e-` + `-->` |
 | Stoichiometry errors | mass units for a zero-mass species (`e-=1g`) are rejected with a message; unexpected exceptions end in a clean error and exit code 1 |
 
 ## Explicitly unsupported
@@ -243,7 +244,6 @@ or H), whereas ChemBalance gives `Mn^2+ + H2O2 + 2OH^- -> MnO2 + 2H2O`
 * Isotope notation such as `^14C` or `[14C]`.
 * Fractional or decimal subscripts.
 * Half-reactions that are not balanced for charge by electrons written as `e-`.
-* `e-->` without spaces: the `-->` arrow swallows the minus of `e-`; write `e- -->`.
 * Variable or symbolic coefficients.
 * Volumes for anything other than liquid water; solution concentrations (molarity).
 * Predicting products: the species must be given on both sides.
