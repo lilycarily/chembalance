@@ -37,8 +37,15 @@ class ArrowTests(unittest.TestCase):
             with self.subTest(text=text), self.assertRaises(AmbiguousError):
                 parse_equation(text)
 
-    def test_equilibrium_arrow_rejected(self) -> None:
-        for text in ("H2 <-> H2O", "N2 + H2 <=> NH3", "H2 ⇌ H2O"):
+    def test_reversible_arrows_accepted(self) -> None:
+        # Previously these equilibrium arrows were rejected as unsupported.
+        for text, arrow in (("H2 <-> H2O", "<->"), ("N2 + H2 <=> NH3", "<=>"), ("H2 ⇌ H2O", "⇌"),
+                            ("N2 + H2 ⇄ NH3", "⇄")):
+            with self.subTest(text=text):
+                self.assertEqual(parse_equation(text).arrow, arrow)
+
+    def test_other_equilibrium_arrows_still_rejected(self) -> None:
+        for text in ("H2 <- H2O", "H2 ⇔ H2O"):
             with self.subTest(text=text), self.assertRaises(ParseError):
                 parse_equation(text)
 

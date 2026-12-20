@@ -43,7 +43,7 @@ MALFORMED = [
     "0H2 + O2 -> H2O",      # zero coefficient
     "Ca()2 -> Ca",          # empty group
     "CuSO4··5H2O -> CuSO4", # empty hydrate part
-    "H2 + O2 <-> H2O",      # equilibrium arrow not supported
+    "H2 + O2 <- H2O",       # '<-' arrow not supported
     "Na+ Cl- -> NaCl",      # missing separator after a charge
     "Fe^ + O2 -> FeO",      # caret without a charge
     "e + H+ -> H",          # bare electron

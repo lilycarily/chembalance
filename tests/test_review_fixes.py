@@ -49,7 +49,7 @@ class NoArrowFoodTests(unittest.TestCase):
 class AsciiArrowListTests(unittest.TestCase):
     def test_no_duplicate_arrow_on_non_utf8(self) -> None:
         for encoding in ("ascii", "cp950"):
-            for text in ("bacon", "H2 + O2", "H2 + O2 <-> H2O"):
+            for text in ("bacon", "H2 + O2", "H2 + O2 <- H2O"):
                 with self.subTest(encoding=encoding, text=text):
                     code, e = err(encoding, text)
                     self.assertEqual(code, 1)

@@ -119,7 +119,7 @@ One command runs the whole suite from a clean checkout:
 python -m unittest discover -s tests -v
 ```
 
-The suite contains 211 tests.
+The suite contains 222 tests.
 
 The suite has unit tests for the formula and equation parsers, a table of 38
 textbook reactions (including redox, ionic and hydrate reactions) compared with
@@ -149,6 +149,8 @@ result or raises a `ChemBalanceError`.
   * parentheses: `SO4(2-)`; Unicode superscripts: `SO4²⁻`, `Fe³⁺`;
   * the electron: `e-`.
 * Arrows: `->`, `-->`, `=>`, `=`, `→`, `⟶`, `⇒`. The arrow you type is kept in the output.
+* Reversible arrows: `⇌`, `⇄`, `<=>`, `<->`, `<-->`. The equation is balanced like any other, the arrow is kept, and a `note:` line says the reaction is reversible. In stoichiometry a note says the theoretical yield assumes the reaction goes to completion.
+* Catalysts: if the equation is not uniquely balanceable and some species appear unchanged on both sides, those species are set aside, the rest is balanced, and if that has a unique solution the species are put back (coefficient 1, or the written coefficient if it is the same on both sides), with a `note:` line such as "MnO2 appears on both sides unchanged (acting as a catalyst)". If the rest is still not unique, the result stays Ambiguous.
 * Optional leading coefficients, which are ignored and recomputed: `2H2 + O2 -> 2H2O`.
 * Optional state symbols at the end of a species: `(s)`, `(l)`, `(g)`, `(aq)`.
 
@@ -211,7 +213,7 @@ result or raises a `ChemBalanceError`.
 | Class | Cases |
 |---|---|
 | Empty | empty string, whitespace only, nothing before or after the arrow, empty species between `+` signs (`H2 + -> H2O`, `H2 ++ O2 -> H2O`), trailing `+` |
-| Malformed | missing arrow, equilibrium arrow, unknown element, lowercase symbols, unmatched or mismatched brackets, empty group, illegal characters, zero or leading-zero subscripts and coefficients, coefficient without formula, empty hydrate part, bare `e`, `^` without a charge, missing separator after a charge |
+| Malformed | missing arrow, unsupported arrow (`<-`, `⇔`), unknown element, lowercase symbols, unmatched or mismatched brackets, empty group, illegal characters, zero or leading-zero subscripts and coefficients, coefficient without formula, empty hydrate part, bare `e`, `^` without a charge, missing separator after a charge |
 | Huge | 100-digit subscript, subscript above 9999, 50-digit coefficient, 300-deep nesting, hundreds of species, very long equations, many hydrate parts, 5000-character garbage; all rejected quickly; large values within the limits (e.g. `C9999H9999`) are solved exactly |
 | Ambiguous | several arrows, several independent reactions (`C + O2 -> CO2 + CO`), ambiguous polyatomic charge notation (`SO42-`), case confusion `co` / `Co` / `CO` (`co` is rejected with a hint, never guessed) |
 | Unbalanceable | element only on one side, charge not conserved, a species that would need coefficient 0 |
@@ -223,7 +225,7 @@ result or raises a `ChemBalanceError`.
 
 ## Explicitly unsupported
 
-* Equilibrium arrows (`<->`, `<=>`, `⇌`).
+* The arrows `<-` and `⇔`.
 * Structural abbreviations other than bracket groups, such as `EtOH` or `Ph`.
 * Oxidation states written with Roman numerals, such as `Fe(III)`.
 * Isotope notation such as `^14C` or `[14C]`.
