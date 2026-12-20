@@ -116,10 +116,6 @@ class StoichErrorTests(unittest.TestCase):
             compute("C3H8 + O2 -> CO2 + H2O", {"C3H8": "1mol"}, None, "1g")
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class ZeroMassSpeciesTests(unittest.TestCase):
     def test_electron_in_grams_is_rejected(self) -> None:
         with self.assertRaises(ParseError) as cm:
@@ -134,3 +130,7 @@ class ZeroMassSpeciesTests(unittest.TestCase):
     def test_electron_in_moles_is_accepted(self) -> None:
         r = compute("Cu^2+ + e- -> Cu", {"e-": "2mol", "Cu^2+": "1mol"})
         self.assertEqual(sorted(r.limiting), ["Cu^2+", "e-"])
+
+
+if __name__ == "__main__":
+    unittest.main()

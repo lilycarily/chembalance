@@ -137,10 +137,6 @@ class StoichCliTests(unittest.TestCase):
         self.assertEqual(json.loads(p.stdout)["error"]["code"], "empty")
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class CliRobustnessTests(unittest.TestCase):
     def test_electron_mass_amount_gives_clean_error(self) -> None:
         p = run("stoich", "Cu^2+ + e- -> Cu", "--amount", "e-=1g")
@@ -209,3 +205,7 @@ class NoteTests(unittest.TestCase):
         p = run("balance", "Cu2+ + 2e-->Cu")
         self.assertEqual(p.returncode, 0, p.stderr)
         self.assertEqual(p.stdout.strip(), "Cu2+ + 2e- --> Cu")
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -41,10 +41,6 @@ class CooperativeDeadlineTests(unittest.TestCase):
         self.assertEqual(balance_equation("H2 + O2 -> H2O").balanced, "2H2 + O2 -> 2H2O")
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class CoarseMonotonicClockTests(unittest.TestCase):
     """Windows time.monotonic() ticks only every 15.6 ms; the deadline must not depend on it."""
 
@@ -62,3 +58,7 @@ class CoarseMonotonicClockTests(unittest.TestCase):
                 compute("N2 + H2 -> NH3", {"N2": "28g"})
             with self.assertRaises(TimeLimitError):
                 balance_equation("I3- + H+ -> HN3")
+
+
+if __name__ == "__main__":
+    unittest.main()

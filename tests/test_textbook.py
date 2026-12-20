@@ -98,12 +98,12 @@ class TextbookTableTests(unittest.TestCase):
         self.assertEqual(balance_equation("5H2 + 9O2 -> 7H2O").balanced, "2H2 + O2 -> 2H2O")
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class DotHydrateEquationTests(unittest.TestCase):
     def test_dot_hydrate_equation(self) -> None:
         self.assertEqual(
             balance_equation("CuSO4.5H2O -> CuSO4 + H2O").balanced, "CuSO4.5H2O -> CuSO4 + 5H2O"
         )
+
+
+if __name__ == "__main__":
+    unittest.main()
