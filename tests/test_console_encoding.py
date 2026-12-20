@@ -58,7 +58,7 @@ class TransliterateTests(unittest.TestCase):
     def test_ascii_forms(self) -> None:
         self.assertEqual(transliterate("2H2 + O2 \u2192 2H\u2082O", "ascii"), "2H2 + O2 -> 2H2O")
         self.assertEqual(
-            transliterate("CuSO4\u00b75H\u2082O -> SO4\u00b2\u207b", "ascii"), "CuSO4.5H2O -> SO42-"
+            transliterate("CuSO4\u00b75H\u2082O -> SO4\u00b2\u207b", "ascii"), "CuSO4.5H2O -> SO4^2-"
         )
 
     def test_cp950_replaces_only_unencodable(self) -> None:
