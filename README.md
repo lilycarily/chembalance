@@ -235,6 +235,8 @@ or H), whereas ChemBalance gives `Mn^2+ + H2O2 + 2OH^- -> MnO2 + 2H2O`
 | Charge reading | `I2 + I- -> I3-`, `N3- + H+ -> HN3`, `Hg22+ + Cl- -> Hg2Cl2` succeed through the alternative reading, with a note; `Fe3+ + e- -> Fe2+` keeps the default reading |
 | Performance | the reviewer's 172-character, high-nullity equation returns an "ambiguous" error in well under 1 second; a 10 second time limit guards every run on every platform |
 | Notes | replaced user coefficients (`3H2 + O2 -> H2O`), identical sides (`H2O -> H2O`), `e-->` read as `e-` + `-->` |
+| Roman-numeral oxidation states | `Mn(IV)O2 + HCl -> MnCl2 + Cl2 + H2O`, `Fe(III)Cl3 -> Fe(II)Cl2 + Cl2`, `Fe(III)^3+ + e- -> Fe(II)^2+` are read as oxidation states when the atom reading fails; `Fe(III)Cl2` is rejected as inconsistent; `Pb(I)2 -> Pb + I2`, `Fe(I) -> Fe + I` and `V(V) -> 2V` keep the iodine/vanadium reading |
+| Time limit | an expired deadline stops the computation with error code `timeout` through the cooperative checks, even without `SIGALRM` |
 | Stoichiometry errors | mass units for a zero-mass species (`e-=1g`) are rejected with a message; unexpected exceptions end in a clean error and exit code 1 |
 
 ## Explicitly unsupported
