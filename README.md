@@ -15,7 +15,7 @@ theoretical yield and percent yield.
 * Standard library only. Nothing to install. Commands below use `python`; if your system only has `python3`, use that instead.
 
 ```sh
-git clone <repository-url> chembalance
+git clone https://github.com/lilycarily/chembalance.git
 cd chembalance
 python -m chembalance balance "H2 + O2 -> H2O"
 ```
@@ -74,7 +74,7 @@ $ echo $?
 
 With `--json`, errors are printed to standard output as
 `{"ok": false, "error": {"code": ..., "message": ..., "position": ...}}`.
-The `code` is one of `empty`, `malformed`, `huge`, `ambiguous`, `unbalanceable`.
+The `code` is one of `empty`, `malformed`, `huge`, `ambiguous`, `unbalanceable`, `timeout`.
 
 ### Stoichiometry
 
@@ -135,6 +135,12 @@ separate checker that atoms and charge are conserved and the coefficients are
 positive integers with greatest common divisor 1. Another property test feeds 2000 random
 garbage strings and checks that the program only ever succeeds with a conserved
 result or raises a `ChemBalanceError`.
+
+While checking the tool against textbook problems, ChemBalance also caught a
+misprint in the Chang & Overby, *Chemistry* 15e answer key for 18.2(a): the
+book prints `Mn^2+ + H2O2 + 2OH^- -> MnO2 + H2O` (which does not conserve O
+or H), whereas ChemBalance gives `Mn^2+ + H2O2 + 2OH^- -> MnO2 + 2H2O`
+(1, 1, 2 -> 1, 2). That case is included in the test suite.
 
 ## Supported notation
 
@@ -198,8 +204,9 @@ result or raises a `ChemBalanceError`.
 * **Fail fast on size.** Limits are in `chembalance/limits.py`: equation length
   1000 characters, 20 species per side, formula length 200, numbers of at most 4
   digits (subscript at most 9999), nesting depth 20, 10 hydrate parts.
-* **Time guard.** Every balance runs under a 10 second wall-clock limit
-  (`chembalance/budget.py`) as a second line of defence behind the size limits.
+* **Time guard.** Every balance runs under a 10 second wall-clock limit on
+  Linux and macOS (via `SIGALRM` in `chembalance/budget.py`) as a second line
+  of defence behind the size limits.
 * **Notes.** If coefficients typed by the user are replaced, a `note:` line says
   so and whether the equation as written was already balanced; `--json` has
   `given_coefficients_replaced` and `original_balanced`. If both sides contain
@@ -220,7 +227,7 @@ result or raises a `ChemBalanceError`.
 | Unbalanceable | element only on one side, charge not conserved, a species that would need coefficient 0 |
 | Notation | nested brackets, square brackets, hydrates with the separator characters above and `.` before a digit, all charge styles listed above, Unicode arrows and minus signs, state symbols, leading coefficients |
 | Charge reading | `I2 + I- -> I3-`, `N3- + H+ -> HN3`, `Hg22+ + Cl- -> Hg2Cl2` succeed through the alternative reading, with a note; `Fe3+ + e- -> Fe2+` keeps the default reading |
-| Performance | the reviewer's 172-character, high-nullity equation returns an "ambiguous" error in well under 1 second; a 10 second time limit guards every run |
+| Performance | the reviewer's 172-character, high-nullity equation returns an "ambiguous" error in well under 1 second; a 10 second time limit guards every run on Linux and macOS |
 | Notes | replaced user coefficients (`3H2 + O2 -> H2O`), identical sides (`H2O -> H2O`), `e-->` hint to put a space between `e-` and `-->` |
 | Stoichiometry errors | mass units for a zero-mass species (`e-=1g`) are rejected with a message; unexpected exceptions end in a clean error and exit code 1 |
 
@@ -238,16 +245,17 @@ result or raises a `ChemBalanceError`.
 * Predicting products: the species must be given on both sides.
 * Polyatomic charges written as digits then sign without `^` (`SO42-`): rejected as ambiguous rather than interpreted.
 
-* Caught a misprint in a textbook answer key: the Chang & Overby, *Chemistry* 15e answer for 18.2(a) is printed as `Mn^2+ + H2O2 + 2OH^- -> MnO2 + H2O`, which does not conserve O or H. ChemBalance gives `Mn^2+ + H2O2 + 2OH^- -> MnO2 + 2H2O` (1, 1, 2 -> 1, 2), which is correct.
-
 ## How AI tools were used
 
-This project was written by Stevens, an AI assistant, using AI coding tools,
-from a design written beforehand. It was checked by running the test suite,
-`mypy --strict` and `ruff`, by comparing the textbook table with hand-computed
-answers, by mutation spot checks, and by trying hostile inputs. An external AI
-reviewer (another assistant) also reviewed the code and ran it; the issues it
-found were fixed, each with regression tests.
+This project's code was written by Stevens, an AI assistant, using AI coding
+tools. The human participant handled testing, review, and project decisions.
+The initial version was generated after the competition started from a design
+written beforehand (within the first 16 minutes of the competition), and every
+subsequent commit reflects fixes from review and testing. It was checked by
+running the test suite, `mypy --strict` and `ruff`, by comparing the textbook
+table with hand-computed answers, by mutation spot checks, and by trying
+hostile inputs. An external AI reviewer (another assistant) also reviewed the
+code and ran it; the issues it found were fixed, each with regression tests.
 
 ## Project layout
 
@@ -273,7 +281,7 @@ docs/             demo GIF and MP4
 
 ## Easter eggs
 
-Two small, deterministic extras, both only in messages:
+Three small, deterministic extras, all only in messages:
 
 * H2O -> H2O (water on both sides) adds the note "nothing to balance here; that is just water being water".
 * A food word typed where a formula belongs, such as Banana + Apple -> Pie, gets the hint "looks like food, not a chemical formula" instead of a spelling suggestion. If the food word can itself be spelled with element symbols (Banana = BaNaNa = Ba + Na + Na), the hint adds that spelling. The food list holds 41 common words, including bacon (BaCoN = Ba + Co + N), tacos, soup and sushi. It is still a Malformed input error with exit code 1.
@@ -290,3 +298,8 @@ Animated GIF of the demo (plays in any browser, no account needed):
 
 * [docs/demo.gif](docs/demo.gif): animated GIF, about 75 seconds (playback sped up 1.5x)
 * [docs/demo.mp4](docs/demo.mp4): the same demo as an MP4 video
+
+Note: `demo.cast`, `docs/demo.gif`, and `docs/demo.mp4` were recorded from an
+earlier version (commit `15e3c57`, 160 tests), before catalysts, reversible
+arrows, and oxidation-state pairing were added. The current suite has 240 tests
+and `./demo.sh` runs the current version live.
