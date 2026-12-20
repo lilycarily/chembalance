@@ -119,7 +119,7 @@ One command runs the whole suite from a clean checkout:
 python -m unittest discover -s tests -v
 ```
 
-The suite contains 174 tests.
+The suite contains 185 tests.
 
 The suite has unit tests for the formula and equation parsers, a table of 38
 textbook reactions (including redox, ionic and hydrate reactions) compared with
@@ -265,6 +265,13 @@ tests/            unittest suite
 demo.sh           terminal demo
 docs/             demo GIF and MP4
 ```
+
+## Easter eggs
+
+Two small, deterministic extras, both only in messages:
+
+* H2O -> H2O (water on both sides) adds the note "nothing to balance here; that is just water being water".
+* A food word typed where a formula belongs, such as Banana + Apple -> Pie, gets the hint "looks like food, not a chemical formula" instead of a spelling suggestion. It is still a Malformed input error with exit code 1.
 
 ## Demo
 
