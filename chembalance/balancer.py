@@ -384,4 +384,9 @@ def _add_identity_note(result: BalanceResult) -> None:
         result.notes.append(
             "both sides contain the same species, so the equation describes no chemical change"
         )
+        species = result.equation.reactants + result.equation.products
+        if species and all(
+            t.formula.counts == {"H": 2, "O": 1} and t.formula.charge == 0 for t in species
+        ):
+            result.notes.append("nothing to balance here; that is just water being water")
 
